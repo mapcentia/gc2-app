@@ -18,6 +18,7 @@ import { useGeoTables } from '../map/geoTables';
 import {
   isWebMercatorPyramid, tilesInBBox, useEstimatedExtent, useSeedCapabilities, type SeedGrid, type TileKind,
 } from './capabilities';
+import { SCHEMA_TILESET, toTilesetId } from './repeatJob';
 
 const { Text } = Typography;
 
@@ -34,10 +35,6 @@ const STATUS_COLOR: Record<SeedJobStatus, string> = {
 };
 const STATUSES: SeedJobStatus[] = ['pending', 'running', 'succeeded', 'failed', 'cancelled'];
 const isActive = (j: SeedJob) => j.status === 'pending' || j.status === 'running';
-
-/** Layer value for a schema's own tileset, named just "schema". */
-const SCHEMA_TILESET = '*';
-const toTilesetId = (schema: string, layer: string) => (layer === SCHEMA_TILESET ? schema : `${schema}.${layer}`);
 
 /** Seeding beyond this many tiles can run for hours. */
 const LARGE_SEED = 1_000_000;
