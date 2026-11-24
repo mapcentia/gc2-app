@@ -30,6 +30,9 @@ import { useLayerOrder } from './layerOrder';
 import { useSchemaNames } from '../../hooks/useSchemaNames';
 import { clearAgentPageContext, setAgentPageContext } from '../../agent/agentContext';
 
+/** Backends whose full tile cache delete reports how many tiles it removed. */
+const COUNTING_BACKENDS = new Set(['sqlite', 'mbtiles']);
+
 const { Text } = Typography;
 
 /** Detect the predominant geometry type from a GeoJSON FeatureCollection. */
@@ -614,10 +617,10 @@ export default function MapPage() {
         mc.deleteMapcacheTileset(database, `${gt.schema}.${gt.table}.mvt`, opts),
       ]);
       const wiped = results.filter((r): r is MapcacheTilesetWipeCompleted => 'removed' in r);
-      // Only sqlite reports a tile count; bdb/disk report 1/0 for "the cache existed".
+      // sqlite and mbtiles report a tile count; bdb/disk report 1/0 for "the cache existed".
       if (wiped.length < results.length) {
         message.success(t('map.tileCacheStarted'));
-      } else if (wiped.every((r) => r.backend === 'sqlite')) {
+      } else if (wiped.every((r) => COUNTING_BACKENDS.has(r.backend))) {
         const [png, mvt] = wiped.map((r) => r.removed);
         message.success(
           t('map.tileCacheDeletedCount', {

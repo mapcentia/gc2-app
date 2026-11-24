@@ -22,6 +22,8 @@ const isEmpty = (v: unknown) => v === undefined || v === null || v === '';
 
 /** Backends that cannot be wiped whole; only a scoped (zoom/bbox) delete reaches them. */
 const SCOPED_ONLY = new Set(['s3', 'memcache']);
+/** Backends whose full delete reports how many tiles it removed. */
+const COUNTING_BACKENDS = new Set(['sqlite', 'mbtiles']);
 
 /** Clear the cached tiles of a schema's combined tilesets. */
 function ClearSchemaCache({ database, schema, backend }: { database: string; schema: string; backend: string }) {
@@ -46,7 +48,7 @@ function ClearSchemaCache({ database, schema, backend }: { database: string; sch
       const done = results.filter((r) => 'removed' in r);
       if (done.length < results.length) {
         message.success(t('ogc.clearingStarted'));
-      } else if (done.every((r) => r.backend === 'sqlite')) {
+      } else if (done.every((r) => COUNTING_BACKENDS.has(r.backend))) {
         const [img, vec] = done.map((r) => ('removed' in r ? r.removed : 0));
         message.success(t('ogc.schemaCacheClearedCount', {
           total: formatNumber(img + vec),
@@ -214,7 +216,7 @@ export default function SchemaTileSettings({ database, schema }: { database: str
                   allowClear
                   style={{ width: 180 }}
                   placeholder={placeholder('cache')}
-                  options={['sqlite', 'disk', 'memcache', 's3'].map((v) => ({ label: v, value: v }))}
+                  options={['sqlite', 'disk', 'mbtiles', 'memcache', 's3'].map((v) => ({ label: v, value: v }))}
                 />
               </Form.Item>
               <Form.Item name="format" label={t('ogc.imageFormat')} tooltip={t('ogc.imageFormatTip')}>
