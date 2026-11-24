@@ -341,7 +341,14 @@
     "stopRequestedLabel": "Stop requested",
     "waitingForServer": "Waiting for the server to pick up the job (within a minute).",
     "log": "Log",
-    "noOutput": "No output yet."
+    "noOutput": "No output yet.",
+    "repeat": "Run again",
+    "repeatConfirm": "Run this seed job again?",
+    "repeatSummary": "{{tileset}}, grid {{grid}}, zoom {{from}}–{{to}}, extent: {{extent}}",
+    "copyToForm": "Copy to form",
+    "copiedToForm": "Form filled in from {{name}}. Nothing is queued yet.",
+    "tilesetGone": "The tileset {{tileset}} no longer exists, so the job cannot be copied.",
+    "gridGone": "Grid {{grid}} or the zoom range is no longer valid for this tileset. Check grid and zoom."
   },
   "search": {
     "title": "Search",

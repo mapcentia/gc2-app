@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import {
   Alert, Button, Card, Checkbox, Descriptions, Drawer, Form, Input, InputNumber, Popconfirm,
   Select, Slider, Space, Table, Tag, Tooltip, Typography,
 } from 'antd';
-import { ReloadOutlined, RocketOutlined, StopOutlined } from '@ant-design/icons';
+import { CopyOutlined, RedoOutlined, ReloadOutlined, RocketOutlined, StopOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Tileseeder } from '@mapcentia/gc2-sdk';
 import type { SeedJob, SeedJobInput, SeedJobStatus } from '@mapcentia/gc2-sdk';
@@ -18,7 +18,7 @@ import { useGeoTables } from '../map/geoTables';
 import {
   isWebMercatorPyramid, tilesInBBox, useEstimatedExtent, useSeedCapabilities, type SeedGrid, type TileKind,
 } from './capabilities';
-import { SCHEMA_TILESET, toTilesetId } from './repeatJob';
+import { SCHEMA_TILESET, canRepeat, jobToFormValues, jobToInput, toTilesetId } from './repeatJob';
 
 const { Text } = Typography;
 
@@ -94,6 +94,8 @@ export default function TileSeederPage() {
   const [statusFilter, setStatusFilter] = useState<SeedJobStatus | undefined>();
   const [search, setSearch] = useState('');
   const [detailUuid, setDetailUuid] = useState<string | null>(null);
+  const [repeatingUuid, setRepeatingUuid] = useState<string | null>(null);
+  const formCard = useRef<HTMLDivElement>(null);
 
   const caps = useSeedCapabilities(database);
   const tilesetSchema = Form.useWatch('tileset_schema', form) as string | undefined;
@@ -113,11 +115,17 @@ export default function TileSeederPage() {
   const maxZoom = grid?.levels[grid.levels.length - 1] ?? 0;
 
   // A tileset's grid list decides the grid; the grid's levels decide the zoom range.
+  // A grid or zoom that still fits is kept, so values copied from a job survive.
   useEffect(() => {
+    const current = form.getFieldValue('grid') as string | undefined;
+    if (current && tileset?.grids.includes(current)) return;
     form.setFieldsValue({ grid: tileset?.grids.length === 1 ? tileset.grids[0] : undefined });
   }, [tileset, form]);
   useEffect(() => {
-    if (grid) form.setFieldsValue({ zoom: [minZoom, Math.min(maxZoom, minZoom + 12)] });
+    if (!grid) return;
+    const current = form.getFieldValue('zoom') as [number, number] | undefined;
+    if (current && current[0] >= minZoom && current[1] <= maxZoom) return;
+    form.setFieldsValue({ zoom: [minZoom, Math.min(maxZoom, minZoom + 12)] });
   }, [grid, minZoom, maxZoom, form]);
 
   const jobsQuery = useQuery({
@@ -219,6 +227,60 @@ export default function TileSeederPage() {
     }
   };
 
+  const handleRepeat = async (job: SeedJob) => {
+    setRepeatingUuid(job.uuid);
+    try {
+      await seeder().postSeedJob(jobToInput(job));
+      message.success(t('tileseeder.seedJobQueued'));
+      queryClient.invalidateQueries({ queryKey: ['seed-jobs'] });
+    } catch (e) {
+      message.error(errorText(e));
+    } finally {
+      setRepeatingUuid(null);
+    }
+  };
+
+  const handleCopy = (job: SeedJob) => {
+    if (!caps.data) return;
+    const copy = jobToFormValues(job, caps.data);
+    if (!copy.ok) {
+      message.warning(t('tileseeder.tilesetGone', { tileset: job.tileset }));
+      return;
+    }
+    if (!tileKinds.includes(copy.kind)) setTileKinds([...tileKinds, copy.kind]);
+    form.setFieldsValue(copy.values);
+    setSubmitError(null);
+    setDetailUuid(null);
+    formCard.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (copy.gridGone) message.warning(t('tileseeder.gridGone', { grid: job.grid }));
+    else message.info(t('tileseeder.copiedToForm', { name: job.name }));
+  };
+
+  const repeatButtons = (job: SeedJob) =>
+    canRepeat(job) ? (
+      <>
+        <Popconfirm
+          title={t('tileseeder.repeatConfirm')}
+          description={t('tileseeder.repeatSummary', {
+            tileset: job.tileset,
+            grid: job.grid,
+            from: job.zoom_start,
+            to: job.zoom_end,
+            extent: job.extent_layer ?? t('tileseeder.wholeGrid'),
+          })}
+          okText={t('tileseeder.repeat')}
+          onConfirm={() => handleRepeat(job)}
+        >
+          <Tooltip title={t('tileseeder.repeat')}>
+            <Button size="small" icon={<RedoOutlined />} loading={repeatingUuid === job.uuid} disabled={repeatingUuid !== null} />
+          </Tooltip>
+        </Popconfirm>
+        <Tooltip title={t('tileseeder.copyToForm')}>
+          <Button size="small" icon={<CopyOutlined />} disabled={!caps.data} onClick={() => handleCopy(job)} />
+        </Tooltip>
+      </>
+    ) : null;
+
   const stopButton = (job: SeedJob) =>
     isActive(job) && !job.cancel_requested ? (
       <Popconfirm title={t('tileseeder.stopSeedJobConfirm')} okText={t('tileseeder.stop')} onConfirm={() => handleStop(job)}>
@@ -242,7 +304,7 @@ export default function TileSeederPage() {
         message={t('tileseeder.intro')}
       />
 
-      <Card title={t('tileseeder.newSeedJob')} size="small" style={{ marginBottom: 16 }}>
+      <Card ref={formCard} title={t('tileseeder.newSeedJob')} size="small" style={{ marginBottom: 16 }}>
         {caps.error ? (
           <Alert type="error" showIcon message={t('tileseeder.loadTilesetsFailed', { message: getErrorMessage(caps.error) })} />
         ) : (
@@ -444,11 +506,12 @@ export default function TileSeederPage() {
               { title: t('tileseeder.created'), dataIndex: 'created', key: 'created' },
               { title: t('tileseeder.finished'), dataIndex: 'finished', key: 'finished', render: (v: string | null) => v ?? '—' },
               {
-                title: t('common.actions'), key: 'actions', width: 170,
+                title: t('common.actions'), key: 'actions', width: 230,
                 render: (_: unknown, j: SeedJob) => (
                   <Space>
                     <Button size="small" onClick={() => setDetailUuid(j.uuid)}>{t('tileseeder.details')}</Button>
                     {stopButton(j)}
+                    {repeatButtons(j)}
                   </Space>
                 ),
               },
@@ -462,7 +525,7 @@ export default function TileSeederPage() {
         open={!!detailUuid}
         onClose={() => setDetailUuid(null)}
         width={640}
-        extra={detail ? stopButton(detail) : null}
+        extra={detail ? <Space>{stopButton(detail)}{repeatButtons(detail)}</Space> : null}
       >
         {detail && (
           <Space direction="vertical" style={{ width: '100%' }}>

@@ -341,7 +341,14 @@
     "stopRequestedLabel": "Stop anmodet",
     "waitingForServer": "Venter på, at serveren henter jobbet (inden for et minut).",
     "log": "Log",
-    "noOutput": "Intet output endnu."
+    "noOutput": "Intet output endnu.",
+    "repeat": "Gentag",
+    "repeatConfirm": "Kør dette seed job igen?",
+    "repeatSummary": "{{tileset}}, grid {{grid}}, zoom {{from}}–{{to}}, extent: {{extent}}",
+    "copyToForm": "Kopier til formular",
+    "copiedToForm": "Formularen er udfyldt fra {{name}}. Intet er sat i kø endnu.",
+    "tilesetGone": "Tilesettet {{tileset}} findes ikke længere, så jobbet kan ikke kopieres.",
+    "gridGone": "Grid {{grid}} eller zoom-intervallet er ikke længere gyldigt for dette tileset. Tjek grid og zoom."
   },
   "search": {
     "title": "Search",
