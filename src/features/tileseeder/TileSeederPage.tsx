@@ -183,13 +183,13 @@ export default function TileSeederPage() {
     }
     return options;
   }, [visibleTilesets, tilesetSchema, t]);
-  // Drop a chosen layer that the tile-type filter no longer offers.
+  // Drop a chosen layer that the tile-type filter no longer offers. Compares the watched
+  // values, which are from the same render as the options; the form's own values can be a
+  // render ahead when several fields are set at once.
   useEffect(() => {
-    const layer = form.getFieldValue('tileset_layer') as string | undefined;
-    if (layer && !tilesetLayerOptions.some((o) => o.value === layer)) form.setFieldsValue({ tileset_layer: undefined });
-    const sch = form.getFieldValue('tileset_schema') as string | undefined;
-    if (sch && !tilesetSchemas.includes(sch)) form.setFieldsValue({ tileset_schema: undefined, tileset_layer: undefined });
-  }, [tilesetLayerOptions, tilesetSchemas, form]);
+    if (tilesetLayer && !tilesetLayerOptions.some((o) => o.value === tilesetLayer)) form.setFieldsValue({ tileset_layer: undefined });
+    if (tilesetSchema && !tilesetSchemas.includes(tilesetSchema)) form.setFieldsValue({ tileset_schema: undefined, tileset_layer: undefined });
+  }, [tilesetLayerOptions, tilesetSchemas, tilesetLayer, tilesetSchema, form]);
 
   const handleSubmit = async () => {
     const v = await form.validateFields();
