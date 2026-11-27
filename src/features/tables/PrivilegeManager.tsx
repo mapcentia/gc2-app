@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Table, Segmented, Spin, Space, Button, theme } from 'antd';
+import { Table, Segmented, Spin, Space } from 'antd';
 import { message } from '../../utils/message';
 import { EditOutlined } from '@ant-design/icons';
 import { getAdminClient, getErrorMessage } from '../../baas/adminClient';
@@ -12,7 +12,6 @@ interface Props {
 
 export default function PrivilegeManager({ schema, table }: Props) {
   const { t } = useTranslation();
-  const { token } = theme.useToken();
   const [users, setUsers] = useState<any[]>([]);
   const [privData, setPrivData] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
@@ -74,15 +73,6 @@ export default function PrivilegeManager({ schema, table }: Props) {
     }
   };
 
-  const privColors = (level: string) => {
-    const colors: Record<string, { bg: string; color: string }> = {
-      none: { bg: token.colorFillTertiary, color: token.colorTextDisabled },
-      read: { bg: token.colorInfoBg, color: token.colorInfo },
-      write: { bg: token.colorSuccessBg, color: token.colorSuccess },
-    };
-    return colors[level] ?? colors.none;
-  };
-
   if (loading) return <Spin />;
 
   return (
@@ -116,14 +106,12 @@ export default function PrivilegeManager({ schema, table }: Props) {
             key: 'privilege',
             render: (_: unknown, record: any) => {
               const current = privData[record.name] ?? 'none';
-              const { bg, color } = privColors(current);
               return (
                 <Segmented
                   size="small"
                   options={['none', 'read', 'write']}
                   value={current}
                   onChange={(v) => handleChange(record.name, v as string)}
-                  style={{ background: bg, fontWeight: 600, color }}
                 />
               );
             },
