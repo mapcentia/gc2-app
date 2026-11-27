@@ -29,6 +29,8 @@ import { useGeoTables } from './geoTables';
 import { useLayerOrder } from './layerOrder';
 import { groupIsOpen, groupLayers } from './layerGroups';
 import { popupThemeCss } from './popupTheme';
+import { showsLegend } from './legend';
+import LayerLegend from './LayerLegend';
 import { useSchemaNames } from '../../hooks/useSchemaNames';
 import { clearAgentPageContext, setAgentPageContext } from '../../agent/agentContext';
 
@@ -825,6 +827,7 @@ export default function MapPage() {
                                 onChange={(v) => handleModeChange(al, v as RenderMode)}
                               />
                             )}
+                            {al && showsLegend(al.renderMode) && <LayerLegend database={database} layer={gt} refresh={wmsRefresh} />}
                           </div>
                         );
                       })}

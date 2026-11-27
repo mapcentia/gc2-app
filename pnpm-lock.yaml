@@ -42,8 +42,8 @@ importers:
         specifier: ^0.2.0
         version: 0.2.0(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@mapcentia/gc2-sdk':
-        specifier: ^0.3.7
-        version: 0.3.7
+        specifier: ^0.3.8
+        version: 0.3.8
       '@tanstack/db':
         specifier: ^0.5.30
         version: 0.5.33(typescript@5.9.3)
@@ -519,8 +519,8 @@ packages:
       react: '>=18'
       react-dom: '>=18'
 
-  '@mapcentia/gc2-sdk@0.3.7':
-    resolution: {integrity: sha512-ke2UFP5eBbfqBJ7oMYPtkXKyRiLUPIb3l+v4uWboafh6qNQrZ+cwRKCbRi+bGx3fMWRd/rdH7YPF/RRLag1KgA==}
+  '@mapcentia/gc2-sdk@0.3.8':
+    resolution: {integrity: sha512-CjAH3mOSU8RjSkd4RTLoiIZcm/tgA1Lj1KiSJB5RQl+Wg3hMDg7fbpq5ebjY7LWpYrZrdUg5IeeXAvFBdLefuA==}
     engines: {node: '>=18'}
 
   '@maplibre/geojson-vt@6.1.0':
@@ -2295,7 +2295,7 @@ snapshots:
       - '@types/react'
       - supports-color
 
-  '@mapcentia/gc2-sdk@0.3.7':
+  '@mapcentia/gc2-sdk@0.3.8':
     dependencies:
       configstore: 7.1.0
       proper-lockfile: 4.1.2

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Symbols } from '@mapcentia/gc2-sdk';
 import { getAdminClient } from '../../baas/adminClient';
 import { parseSymbols, type MapSymbol } from './symbols';
 
@@ -14,7 +15,7 @@ export function useMapSymbols(): MapSymbol[] {
     queryKey: ['map-symbols'],
     queryFn: async () => {
       try {
-        return parseSymbols(await getAdminClient().http.request({ path: 'api/v4/symbols', method: 'GET' }));
+        return parseSymbols(await new Symbols(getAdminClient().http).getSymbol());
       } catch {
         return NONE;
       }
