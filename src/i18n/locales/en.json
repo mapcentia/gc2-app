@@ -158,6 +158,10 @@
   },
   "map": {
     "layers": "Layers",
+    "drawnWith": "Drawn with",
+    "qmlHelp": "Paste the contents of a .qml file from QGIS. QGIS Server then draws the layer, and its classes are not used. Tiles and MVT show the old drawing until the layer's tile cache is cleared.",
+    "qmlRequired": "Paste a QML, or switch to MapServer.",
+    "qmlOwnerOnly": "Only the database owner can change this.",
     "ungrouped": "Ungrouped",
     "selectSchema": "Select schema",
     "saveStartView": "Save current view as this schema's start view",

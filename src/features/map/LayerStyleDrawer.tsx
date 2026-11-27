@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Collapse, Drawer, Space, Spin } from 'antd';
+import { Alert, Button, Collapse, Drawer, Input, Segmented, Space, Spin, Typography } from 'antd';
 import type { Layer } from '@mapcentia/gc2-sdk';
 import { message } from '../../utils/message';
 import { modal } from '../../utils/modal';
@@ -10,10 +10,15 @@ import { layerKeyOf, useLayer, useSaveLayer } from './layerQueries';
 import { FieldGrid, LAYER_PROP_GROUPS } from './fieldDefs';
 import ClassesEditor from './ClassesEditor';
 import { LayerFieldsContext, useLayerFieldsQuery } from './layerColumns';
+import { qmlMissing, qmlSupported } from './layerQml';
+import { useAuth } from '../../auth/AuthProvider';
 
 export default function LayerStyleDrawer() {
   const { t } = useTranslation();
   const { styleEditorLayer } = useMapStore();
+  const { user } = useAuth();
+  // Only the database owner may change a layer's QGIS style; sub-users see it.
+  const isOwner = user?.superUser === true;
   const key = styleEditorLayer ? layerKeyOf(styleEditorLayer) : null;
   const { data, isLoading, error } = useLayer(key);
   const saveLayer = useSaveLayer();
@@ -58,9 +63,9 @@ export default function LayerStyleDrawer() {
   };
 
   const save = async () => {
-    if (!draft) return;
+    if (!draft || !data) return;
     try {
-      await saveLayer.mutateAsync(draft);
+      await saveLayer.mutateAsync({ layer: draft, saved: data });
       markDirty(false);
       message.success(t('map.stylingSaved'));
       bumpWmsRefresh();
@@ -83,7 +88,7 @@ export default function LayerStyleDrawer() {
       extra={
         <Space>
           <Button onClick={close}>{t('common.cancel')}</Button>
-          <Button type="primary" loading={saveLayer.isPending} disabled={!dirty} onClick={save}>
+          <Button type="primary" loading={saveLayer.isPending} disabled={!dirty || (!!draft && qmlMissing(draft))} onClick={save}>
             {t('common.save')}
           </Button>
         </Space>
@@ -111,9 +116,46 @@ export default function LayerStyleDrawer() {
               ),
             }))}
           />
-          <LayerFieldsContext.Provider value={layerFields}>
-            <ClassesEditor classes={draft.classes ?? []} onChange={(classes) => update({ classes })} />
-          </LayerFieldsContext.Provider>
+          {qmlSupported(data) && (
+            <Space direction="vertical" size="small" style={{ width: '100%' }}>
+              <Space>
+                <Typography.Text strong>{t('map.drawnWith')}</Typography.Text>
+                <Segmented
+                  size="small"
+                  disabled={!isOwner}
+                  value={draft.use_qml ? 'qml' : 'mapserver'}
+                  options={[
+                    // i18n-ignore
+                    { label: 'MapServer', value: 'mapserver' },
+                    // i18n-ignore
+                    { label: 'QML', value: 'qml' },
+                  ]}
+                  onChange={(v) => update({ use_qml: v === 'qml' })}
+                />
+              </Space>
+              {!isOwner && <Typography.Text type="secondary">{t('map.qmlOwnerOnly')}</Typography.Text>}
+              {draft.use_qml && (
+                <>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('map.qmlHelp')}</Typography.Text>
+                  <Input.TextArea
+                    value={draft.qml ?? ''}
+                    readOnly={!isOwner}
+                    status={qmlMissing(draft) ? 'error' : undefined}
+                    onChange={(e) => update({ qml: e.target.value })}
+                    autoSize={{ minRows: 10, maxRows: 24 }}
+                    spellCheck={false}
+                    style={{ fontFamily: 'monospace', fontSize: 12, whiteSpace: 'pre' }}
+                  />
+                  {qmlMissing(draft) && <Typography.Text type="danger">{t('map.qmlRequired')}</Typography.Text>}
+                </>
+              )}
+            </Space>
+          )}
+          {!draft.use_qml && (
+            <LayerFieldsContext.Provider value={layerFields}>
+              <ClassesEditor classes={draft.classes ?? []} onChange={(classes) => update({ classes })} />
+            </LayerFieldsContext.Provider>
+          )}
         </Space>
       )}
     </Drawer>

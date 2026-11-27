@@ -158,6 +158,10 @@
   },
   "map": {
     "layers": "Layers",
+    "drawnWith": "Tegnes med",
+    "qmlHelp": "Indsæt indholdet af en .qml-fil fra QGIS. QGIS Server tegner så laget, og lagets classes bruges ikke. Tiles og MVT viser den gamle tegning, indtil lagets tile cache er ryddet.",
+    "qmlRequired": "Indsæt en QML, eller skift til MapServer.",
+    "qmlOwnerOnly": "Kun databasens ejer kan ændre dette.",
     "ungrouped": "Uden gruppe",
     "selectSchema": "Vælg schema",
     "saveStartView": "Gem det aktuelle kortudsnit som dette schemas startvisning",
