@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Alert, Card, Select, Space, Typography } from 'antd';
 import { Mapcache } from '@mapcentia/gc2-sdk';
@@ -8,6 +8,7 @@ import { useGeoTables } from '../map/geoTables';
 import { useSchemaNames } from '../../hooks/useSchemaNames';
 import UrlField from './UrlField';
 import SchemaTileSettings from './SchemaTileSettings';
+import { loadSelection, saveSelection, sessionStore, stillThere } from './tileCacheSelection';
 
 const { Text } = Typography;
 
@@ -24,15 +25,23 @@ export default function TileCachePage() {
   const isSuperUser = user?.superUser === true;
   const database = (user?.database as string) ?? '';
 
-  const [schema, setSchema] = useState<string | null>(null);
-  const [table, setTable] = useState<string | null>(null);
-  const [grid, setGrid] = useState('g20');
+  // The choices are remembered for the tab, so they are still there when the user comes back.
+  const [remembered] = useState(() => loadSelection(sessionStore(), database, GRID_OPTIONS.map((g) => g.value)));
+  const [pickedSchema, setSchema] = useState(remembered.schema);
+  const [pickedTable, setTable] = useState(remembered.table);
+  const [grid, setGrid] = useState(remembered.grid);
+  useEffect(() => {
+    saveSelection(sessionStore(), database, { schema: pickedSchema, table: pickedTable, grid });
+  }, [database, pickedSchema, pickedTable, grid]);
 
-  const { data: schemaNames = [], isLoading } = useSchemaNames();
-  const { geoTables, isLoading: tablesLoading } = useGeoTables(schema);
+  const { data: schemaNames, isLoading } = useSchemaNames();
+  const schemas = (schemaNames ?? []).map((s) => s.name).sort();
+  // A remembered schema or table that has since been dropped is shown as not chosen.
+  const schema = stillThere(pickedSchema, schemaNames ? schemas : undefined);
 
-  const schemas = schemaNames.map((s) => s.name).sort();
+  const { geoTables, isLoading: tablesLoading, error: tablesError } = useGeoTables(schema);
   const tables = geoTables.map((gt) => gt.table);
+  const table = schema ? stillThere(pickedTable, tablesLoading || tablesError ? undefined : tables) : null;
 
   const mc = new Mapcache(getAdminClient().http);
   const db = database || '{database}';
