@@ -10,6 +10,8 @@ import ColumnEditor from './ColumnEditor';
 import ConstraintManager from './ConstraintManager';
 import IndexManager from './IndexManager';
 import PrivilegeManager from './PrivilegeManager';
+import WorkflowManager from './WorkflowManager';
+import { tableWorkflowState } from './workflowRoles';
 
 type RelationType = 'TABLE' | 'VIEW' | 'MATERIALIZED VIEW' | 'FOREIGN TABLE';
 
@@ -48,6 +50,7 @@ export default function TableDetailPage() {
   const indices = tableData?.indices ?? [];
   const columnNames = columns.map((c: any) => c.name);
   const relationType = (tableData?._type ?? 'TABLE') as RelationType;
+  const workflowState = tableWorkflowState(tableData);
   const relationMeta = RELATION_TYPE_META[relationType] ?? { label: relationType, color: 'default' };
 
   return (
@@ -77,6 +80,10 @@ export default function TableDetailPage() {
         { key: 'privileges', label: t('tables.privilegesTab'),
           children: <PrivilegeManager schema={schema!} table={table!} />,
         },
+        // i18n-ignore
+        ...(workflowState ? [{ key: 'workflow', label: 'Workflow',
+          children: <WorkflowManager schema={schema!} table={table!} versioning={workflowState.versioning} workflow={workflowState.workflow} onRefresh={refetch} />,
+        }] : []),
         { key: 'data', label: t('tables.dataTab'),
           children: <DataEditor schema={schema!} table={table!} columns={columns} constraints={constraints} />,
         },

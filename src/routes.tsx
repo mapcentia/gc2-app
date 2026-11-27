@@ -26,6 +26,7 @@ const OgcServicesPage = lazy(() => import('./features/ogc/OgcServicesPage'));
 const TileCachePage = lazy(() => import('./features/ogc/TileCachePage'));
 const KeyValuePage = lazy(() => import('./features/keyvalue/KeyValuePage'));
 const ConfigurationsPage = lazy(() => import('./features/configurations/ConfigurationsPage'));
+const WorkflowPage = lazy(() => import('./features/workflow/WorkflowPage'));
 const SnapshotsPage = lazy(() => import('./features/snapshots/SnapshotsPage'));
 const SchedulerPage = lazy(() => import('./features/scheduler/SchedulerPage'));
 const TileSeederPage = lazy(() => import('./features/tileseeder/TileSeederPage'));
@@ -74,6 +75,7 @@ export const routes: RouteObject[] = [
       { path: 'import', element: <FileImportPage /> },
       { path: 'git', element: <GitCommitPage /> },
       { path: 'configurations', element: <ConfigurationsPage /> },
+      { path: 'workflow', element: <WorkflowPage /> },
       { path: 'map', element: <MapPage /> },
     ],
   },

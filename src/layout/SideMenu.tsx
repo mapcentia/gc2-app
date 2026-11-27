@@ -21,7 +21,7 @@ import {
   GlobalOutlined,
   AppstoreOutlined,
   TagsOutlined,
-  ControlOutlined,
+  ControlOutlined, AuditOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -66,6 +66,7 @@ const items = [
     { key: '/import', icon: <CloudUploadOutlined />, label: 'File Import' },
     { key: '/git', icon: <BranchesOutlined />, label: 'Git Commit' },
     { key: '/configurations', icon: <ControlOutlined />, label: 'Configurations' },
+    { key: '/workflow', icon: <AuditOutlined />, label: 'Workflow' },
   ]},
 ];
 
