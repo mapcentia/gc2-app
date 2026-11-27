@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatNumber, lang } from '../../i18n';
-import { Spin, Alert, Switch, Typography, Select, Segmented, Button, Tooltip, Modal, Radio, Space } from 'antd';
+import { Spin, Alert, Switch, Typography, Select, Segmented, Button, Tooltip, Modal, Radio, Space, theme } from 'antd';
 import { BgColorsOutlined, ClearOutlined, DownOutlined, RightOutlined, SaveOutlined, WarningOutlined } from '@ant-design/icons';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -28,6 +28,7 @@ import LayerStyleDrawer from './LayerStyleDrawer';
 import { useGeoTables } from './geoTables';
 import { useLayerOrder } from './layerOrder';
 import { groupIsOpen, groupLayers } from './layerGroups';
+import { popupThemeCss } from './popupTheme';
 import { useSchemaNames } from '../../hooks/useSchemaNames';
 import { clearAgentPageContext, setAgentPageContext } from '../../agent/agentContext';
 
@@ -123,6 +124,7 @@ export default function MapPage() {
   const [clearing, setClearing] = useState(false);
 
   const { selectedSchema, activeLayers, wmsRefresh } = useMapStore();
+  const { token } = theme.useToken();
   const { user } = useAuth();
   const database = (user?.database as string) ?? '';
 
@@ -836,6 +838,9 @@ export default function MapPage() {
 
       {/* Map area */}
       <div ref={mapContainer} style={{ flex: 1, minHeight: 0 }} />
+      <style>
+        {popupThemeCss({ background: token.colorBgElevated, text: token.colorText, closeButton: token.colorTextSecondary })}
+      </style>
 
       <LayerStyleDrawer />
       <Modal
