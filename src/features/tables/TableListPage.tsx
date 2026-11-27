@@ -1,9 +1,9 @@
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Table, Button, Space, Drawer, Modal, Form, Input, InputNumber, Select, Checkbox, Spin, Alert, Tabs, Typography, Tag } from 'antd';
+import { Table, Button, Space, Drawer, Modal, Form, Input, InputNumber, Select, Checkbox, Collapse, Spin, Alert, Tabs, Typography, Tag } from 'antd';
 import { message } from '../../utils/message';
-import { PlusOutlined, DeleteOutlined, ArrowLeftOutlined, SaveOutlined, CodeOutlined, EditOutlined, HolderOutlined, LockOutlined } from '@ant-design/icons';
+import { PlusOutlined, DeleteOutlined, ArrowLeftOutlined, SaveOutlined, CodeOutlined, EditOutlined, HolderOutlined, LockOutlined, MoreOutlined } from '@ant-design/icons';
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -13,6 +13,9 @@ import { useMetaQuery, invalidateMeta } from '../../hooks/useMetaQuery';
 import { useTableSummary, tableSummaryKey, SCHEMAS_KEY } from '../../hooks/useSchemaNames';
 import { getAdminClient, getErrorMessage } from '../../baas/adminClient';
 import BulkPrivilegeModal from './BulkPrivilegeModal';
+import { MetaExtrasDrawer, MetaExtrasForm } from './MetaExtras';
+import { RELATION_EXTRAS, bulkValues, visibleExtras, type ExtraValues } from './metaExtras';
+import { useAuth } from '../../auth/AuthProvider';
 import MetaPropertiesForm from '../../components/MetaPropertiesForm';
 import { confirmDelete } from '../../components/ConfirmDelete';
 import { useQuery } from '@tanstack/react-query';
@@ -40,8 +43,12 @@ interface TableMeta {
   abstract: string;
   group: string;
   sort_id: number | null;
-  tags: string[];
+  /** Who may access the data through the public services; '' when the server does not send it. */
+  authentication: string;
 }
+
+// i18n-ignore
+const AUTHENTICATION_OPTIONS = ['Write', 'Read/write', 'None'].map((v) => ({ label: v, value: v }));
 
 // ──── Drag helpers ────
 
@@ -99,6 +106,12 @@ function TablesPanel({ schema }: { schema: string }) {
   const [bulkPropsForm] = Form.useForm();
   const [bulkPropsEnabled, setBulkPropsEnabled] = useState<Record<string, boolean>>({});
   const [savingBulk, setSavingBulk] = useState(false);
+  const { user } = useAuth();
+  const extraDefs = visibleExtras(RELATION_EXTRAS, user?.superUser === true);
+  /** Table whose "More" drawer is open. */
+  const [moreTable, setMoreTable] = useState<string | null>(null);
+  const [bulkExtras, setBulkExtras] = useState<ExtraValues>({});
+  const [bulkExtrasTicked, setBulkExtrasTicked] = useState<Record<string, boolean>>({});
   const [renameTable, setRenameTable] = useState<string | null>(null);
   const [renameForm] = Form.useForm();
   const [savingRename, setSavingRename] = useState(false);
@@ -129,12 +142,14 @@ function TablesPanel({ schema }: { schema: string }) {
         abstract: m.abstract ?? '',
         group: m.group ?? '',
         sort_id: m.sort_id ?? null,
-        tags: m.tags ?? [],
+        authentication: typeof m.authentication === 'string' ? m.authentication : '',
       };
       props[t.name] = m.properties ?? {};
     }
     return { tablesMeta: meta, tablesProps: props };
   }, [metaData, tables, schema]);
+  // An older server has none of the newer settings: no authentication in the row and no "More".
+  const extrasSupported = Object.values(metaData?.relations ?? {}).some((m: any) => 'authentication' in m);
 
   const updateDirty = (tableName: string, key: keyof TableMeta, value: any) => {
     setDirtyMeta((prev) => ({
@@ -144,7 +159,7 @@ function TablesPanel({ schema }: { schema: string }) {
   };
 
   const saveMeta = async (tableName: string) => {
-    const current = tablesMeta[tableName] ?? { title: '', abstract: '', group: '', sort_id: null, tags: [] };
+    const current = tablesMeta[tableName] ?? { title: '', abstract: '', group: '', sort_id: null, authentication: '' };
     const changes = dirtyMeta[tableName];
     if (!changes) return;
 
@@ -159,7 +174,7 @@ function TablesPanel({ schema }: { schema: string }) {
             abstract: merged.abstract || null,
             group: merged.group || null,
             sort_id: merged.sort_id,
-            tags: merged.tags?.length ? merged.tags : null,
+            ...(merged.authentication ? { authentication: merged.authentication as 'Write' | 'Read/write' | 'None' } : {}),
           },
         },
       });
@@ -216,6 +231,8 @@ function TablesPanel({ schema }: { schema: string }) {
     bulkPropsForm.resetFields();
     setBulkEnabled({});
     setBulkPropsEnabled({});
+    setBulkExtras({});
+    setBulkExtrasTicked({});
     setBulkOpen(true);
   };
 
@@ -224,7 +241,9 @@ function TablesPanel({ schema }: { schema: string }) {
     const enabledKeys = Object.entries(bulkEnabled).filter(([, v]) => v).map(([k]) => k);
     const enabledPropKeys = Object.entries(bulkPropsEnabled).filter(([, v]) => v).map(([k]) => k);
 
-    if (!enabledKeys.length && !enabledPropKeys.length) {
+    const extras = bulkValues(extraDefs, bulkExtrasTicked, bulkExtras);
+
+    if (!enabledKeys.length && !enabledPropKeys.length && !Object.keys(extras).length) {
       message.warning(t('tables.noFieldsSelected'));
       return;
     }
@@ -241,13 +260,13 @@ function TablesPanel({ schema }: { schema: string }) {
 
     const relations: Record<string, any> = {};
     for (const tableName of selectedRows) {
-      const patch: Record<string, any> = {};
+      const patch: Record<string, any> = { ...extras };
       for (const key of enabledKeys) {
         if (key === 'title') patch.title = values.title || null;
         if (key === 'abstract') patch.abstract = values.abstract || null;
         if (key === 'group') patch.group = values.group || null;
         if (key === 'sort_id') patch.sort_id = values.sort_id ?? null;
-        if (key === 'tags') patch.tags = values.tags?.length ? values.tags : null;
+        if (key === 'authentication' && values.authentication) patch.authentication = values.authentication;
       }
       if (properties !== undefined) {
         // Merge with existing properties for each table
@@ -272,9 +291,21 @@ function TablesPanel({ schema }: { schema: string }) {
     }
   };
 
+  const saveMore = async (patch: ExtraValues) => {
+    if (!moreTable) return;
+    try {
+      await getAdminClient().provisioning.metadata.patchMetaData({ relations: { [`${schema}.${moreTable}`]: patch } });
+      message.success(t('tables.metadataUpdatedFor', { name: moreTable }));
+      await invalidateMeta(schema);
+      setMoreTable(null);
+    } catch (e: unknown) {
+      message.error(getErrorMessage(e));
+    }
+  };
+
   const getMetaValue = (tableName: string, key: keyof TableMeta) => {
     if (dirtyMeta[tableName] && key in dirtyMeta[tableName]) return dirtyMeta[tableName][key];
-    return tablesMeta[tableName]?.[key] ?? (key === 'tags' ? [] : key === 'sort_id' ? null : '');
+    return tablesMeta[tableName]?.[key] ?? (key === 'sort_id' ? null : '');
   };
 
   const handleCreate = async () => {
@@ -471,14 +502,18 @@ function TablesPanel({ schema }: { schema: string }) {
               />
             ),
           },
-          { title: t('tables.tags'), key: 'tags', width: 160,
+          // i18n-ignore
+          ...(extrasSupported ? [{ title: 'Authentication', key: 'authentication', width: 130,
             render: (_: unknown, record: any) => (
-              <Select size="small" mode="tags" placeholder="—" style={{ width: '100%' }}
-                value={(getMetaValue(record.name, 'tags') as string[]) ?? []}
-                onChange={(v) => updateDirty(record.name, 'tags', v)}
+              <Select
+                size="small"
+                style={{ width: '100%' }}
+                value={(getMetaValue(record.name, 'authentication') as string) || undefined}
+                onChange={(v) => updateDirty(record.name, 'authentication', v)}
+                options={AUTHENTICATION_OPTIONS}
               />
             ),
-          },
+          }] : []),
           { title: t('tables.properties'), key: 'properties', width: 90, align: 'center' as const,
             render: (_: unknown, record: any) => (
               <Button size="small" icon={<CodeOutlined />} onClick={() => openPropsModal(record.name)}>
@@ -486,9 +521,14 @@ function TablesPanel({ schema }: { schema: string }) {
               </Button>
             ),
           },
-          { title: t('common.actions'), key: 'actions', width: 140,
+          { title: t('common.actions'), key: 'actions', width: 220,
             render: (_: unknown, record: any) => (
               <Space>
+                {extrasSupported && (
+                  <Button size="small" icon={<MoreOutlined />} onClick={() => setMoreTable(record.name)}>
+                    {t('tables.more')}
+                  </Button>
+                )}
                 {dirtyMeta[record.name] && (
                   <Button size="small" type="primary" icon={<SaveOutlined />}
                     loading={savingMeta === record.name}
@@ -546,10 +586,32 @@ function TablesPanel({ schema }: { schema: string }) {
           <Form.Item label={<Checkbox checked={!!bulkEnabled.sort_id} onChange={(e) => setBulkEnabled((p) => ({ ...p, sort_id: e.target.checked }))}>{t('tables.sortId')}</Checkbox>} name="sort_id">
             <InputNumber style={{ width: '100%' }} placeholder={t('tables.sortId')} disabled={!bulkEnabled.sort_id} />
           </Form.Item>
-          <Form.Item label={<Checkbox checked={!!bulkEnabled.tags} onChange={(e) => setBulkEnabled((p) => ({ ...p, tags: e.target.checked }))}>{t('tables.tags')}</Checkbox>} name="tags">
-            <Select mode="tags" placeholder={t('tables.tags')} disabled={!bulkEnabled.tags} />
-          </Form.Item>
+          {extrasSupported && (
+            // i18n-ignore
+            <Form.Item label={<Checkbox checked={!!bulkEnabled.authentication} onChange={(e) => setBulkEnabled((p) => ({ ...p, authentication: e.target.checked }))}>Authentication</Checkbox>} name="authentication">
+              <Select options={AUTHENTICATION_OPTIONS} disabled={!bulkEnabled.authentication} />
+            </Form.Item>
+          )}
         </Form>
+        {extrasSupported && (
+          <Collapse
+            size="small"
+            style={{ marginTop: 8 }}
+            items={[{
+              key: 'more',
+              label: t('tables.more'),
+              children: (
+                <MetaExtrasForm
+                  defs={extraDefs}
+                  values={bulkExtras}
+                  onChange={(key, v) => setBulkExtras((old) => ({ ...old, [key]: v }))}
+                  ticked={bulkExtrasTicked}
+                  onTick={(key, on) => setBulkExtrasTicked((old) => ({ ...old, [key]: on }))}
+                />
+              ),
+            }]}
+          />
+        )}
         <div style={{ marginTop: 16, borderTop: '1px solid #f0f0f0', paddingTop: 16 }}>
           <Typography.Text strong style={{ display: 'block', marginBottom: 12 }}>{t('tables.properties')}</Typography.Text>
           <p style={{ marginBottom: 12, color: '#888', fontSize: 13 }}>
@@ -562,6 +624,14 @@ function TablesPanel({ schema }: { schema: string }) {
           />
         </div>
       </Drawer>
+      <MetaExtrasDrawer
+        title={t('tables.moreTitle', { name: moreTable })}
+        open={!!moreTable}
+        defs={extraDefs}
+        meta={moreTable ? metaData?.relations?.[`${schema}.${moreTable}`] : undefined}
+        onClose={() => setMoreTable(null)}
+        onSave={saveMore}
+      />
       <BulkPrivilegeModal
         open={privOpen}
         schema={schema}

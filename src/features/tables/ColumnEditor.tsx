@@ -1,12 +1,14 @@
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Table, Button, Space, Input, InputNumber, Switch, Checkbox, Drawer, Form, Select, Tag, Spin } from 'antd';
+import { Table, Button, Space, Input, InputNumber, Switch, Checkbox, Collapse, Drawer, Form, Select, Tag, Spin } from 'antd';
 import { message } from '../../utils/message';
-import { PlusOutlined, EditOutlined, DeleteOutlined, SaveOutlined, HolderOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, DeleteOutlined, SaveOutlined, HolderOutlined, MoreOutlined } from '@ant-design/icons';
 import { useMetaQuery, invalidateMeta } from '../../hooks/useMetaQuery';
 import { getAdminClient, getErrorMessage } from '../../baas/adminClient';
 import { confirmDelete } from '../../components/ConfirmDelete';
 import ColumnFormDrawer from './ColumnFormDrawer';
+import { MetaExtrasDrawer, MetaExtrasForm } from './MetaExtras';
+import { COLUMN_EXTRAS, bulkValues, type ExtraValues } from './metaExtras';
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -58,6 +60,10 @@ export default function ColumnEditor({ schema, table, columns, onRefresh }: Prop
   const [bulkForm] = Form.useForm();
   const [bulkEnabled, setBulkEnabled] = useState<Record<string, boolean>>({});
   const [savingBulk, setSavingBulk] = useState(false);
+  /** Column whose "More" drawer is open. */
+  const [moreCol, setMoreCol] = useState<string | null>(null);
+  const [bulkExtras, setBulkExtras] = useState<ExtraValues>({});
+  const [bulkExtrasTicked, setBulkExtrasTicked] = useState<Record<string, boolean>>({});
 
   const qualifiedName = `${schema}.${table}`;
 
@@ -75,6 +81,25 @@ export default function ColumnEditor({ schema, table, columns, onRefresh }: Prop
     }
     return fields;
   }, [metaData, qualifiedName]);
+
+  const rawFields: Record<string, Record<string, unknown>> =
+    (metaData?.relations?.[qualifiedName] ?? metaData?.[qualifiedName] ?? {}).fields ?? {};
+  // An older server has none of the newer column settings: no "More" then.
+  const extrasSupported = Object.values(rawFields).some((f) => 'searchable' in f);
+
+  const saveMore = async (patch: ExtraValues) => {
+    if (!moreCol) return;
+    try {
+      await getAdminClient().provisioning.metadata.patchMetaData({
+        relations: { [qualifiedName]: { fields: { [moreCol]: patch } } },
+      });
+      message.success(t('tables.metadataUpdatedFor', { name: moreCol }));
+      await invalidateMeta(schema);
+      setMoreCol(null);
+    } catch (e: unknown) {
+      message.error(getErrorMessage(e));
+    }
+  };
 
   const updateDirty = (colName: string, key: keyof FieldMeta, value: any) => {
     setDirtyMeta((prev) => ({
@@ -121,20 +146,23 @@ export default function ColumnEditor({ schema, table, columns, onRefresh }: Prop
   const openBulkModal = () => {
     bulkForm.resetFields();
     setBulkEnabled({});
+    setBulkExtras({});
+    setBulkExtrasTicked({});
     setBulkOpen(true);
   };
 
   const saveBulk = async () => {
     const values = bulkForm.getFieldsValue();
     const enabledKeys = Object.entries(bulkEnabled).filter(([, v]) => v).map(([k]) => k);
-    if (!enabledKeys.length) {
+    const extras = bulkValues(COLUMN_EXTRAS, bulkExtrasTicked, bulkExtras);
+    if (!enabledKeys.length && !Object.keys(extras).length) {
       message.warning(t('tables.noFieldsSelected'));
       return;
     }
 
     const fieldsPatch: Record<string, any> = {};
     for (const colName of selectedRows) {
-      const patch: Record<string, any> = {};
+      const patch: Record<string, any> = { ...extras };
       if (enabledKeys.includes('alias')) patch.alias = values.alias || null;
       if (enabledKeys.includes('queryable')) patch.queryable = !!values.queryable;
       if (enabledKeys.includes('sort_id')) patch.sort_id = values.sort_id ?? null;
@@ -308,9 +336,14 @@ export default function ColumnEditor({ schema, table, columns, onRefresh }: Prop
                   />
                 ),
               },
-              { title: t('common.actions'), key: 'actions', width: 130,
+              { title: t('common.actions'), key: 'actions', width: 210,
                 render: (_: unknown, record: any) => (
                   <Space>
+                    {extrasSupported && (
+                      <Button size="small" icon={<MoreOutlined />} onClick={() => setMoreCol(record.name)}>
+                        {t('tables.more')}
+                      </Button>
+                    )}
                     {dirtyMeta[record.name] && (
                       <Button
                         size="small"
@@ -371,7 +404,34 @@ export default function ColumnEditor({ schema, table, columns, onRefresh }: Prop
             <InputNumber style={{ width: '100%' }} placeholder={t('tables.sortId')} disabled={!bulkEnabled.sort_id} />
           </Form.Item>
         </Form>
+        {extrasSupported && (
+          <Collapse
+            size="small"
+            style={{ marginTop: 8 }}
+            items={[{
+              key: 'more',
+              label: t('tables.more'),
+              children: (
+                <MetaExtrasForm
+                  defs={COLUMN_EXTRAS}
+                  values={bulkExtras}
+                  onChange={(key, v) => setBulkExtras((old) => ({ ...old, [key]: v }))}
+                  ticked={bulkExtrasTicked}
+                  onTick={(key, on) => setBulkExtrasTicked((old) => ({ ...old, [key]: on }))}
+                />
+              ),
+            }]}
+          />
+        )}
       </Drawer>
+      <MetaExtrasDrawer
+        title={t('tables.moreTitle', { name: moreCol })}
+        open={!!moreCol}
+        defs={COLUMN_EXTRAS}
+        meta={moreCol ? rawFields[moreCol] : undefined}
+        onClose={() => setMoreCol(null)}
+        onSave={saveMore}
+      />
     </div>
   );
 }
