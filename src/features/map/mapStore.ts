@@ -46,7 +46,8 @@ function sameLayer(a: GeoTable, b: GeoTable) {
 export function addActiveLayer(gt: GeoTable) {
   const current = mapStore.get().activeLayers;
   if (current.some((x) => sameLayer(x, gt))) return;
-  mapStore.set({ activeLayers: [...current, { ...gt, renderMode: 'geojson' }] });
+  // WMS shows the layer with its saved style, as the old admin GUI does.
+  mapStore.set({ activeLayers: [...current, { ...gt, renderMode: 'wms' }] });
 }
 
 export function removeActiveLayer(gt: GeoTable) {

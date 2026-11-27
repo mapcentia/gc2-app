@@ -158,6 +158,7 @@
   },
   "map": {
     "layers": "Layers",
+    "ungrouped": "Uden gruppe",
     "selectSchema": "Vælg schema",
     "saveStartView": "Gem det aktuelle kortudsnit som dette schemas startvisning",
     "noGeoTables": "Ingen tables med en geometri-column i dette schema.",

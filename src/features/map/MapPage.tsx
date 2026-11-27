@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatNumber } from '../../i18n';
+import { formatNumber, lang } from '../../i18n';
 import { Spin, Alert, Switch, Typography, Select, Segmented, Button, Tooltip, Modal, Radio, Space } from 'antd';
-import { BgColorsOutlined, ClearOutlined, SaveOutlined, WarningOutlined } from '@ant-design/icons';
+import { BgColorsOutlined, ClearOutlined, DownOutlined, RightOutlined, SaveOutlined, WarningOutlined } from '@ant-design/icons';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { getAdminClient, getErrorMessage } from '../../baas/adminClient';
@@ -27,6 +27,7 @@ import { computeWmsViewport, fetchWmsImage, wmsLayerName } from './wmsImage';
 import LayerStyleDrawer from './LayerStyleDrawer';
 import { useGeoTables } from './geoTables';
 import { useLayerOrder } from './layerOrder';
+import { groupIsOpen, groupLayers } from './layerGroups';
 import { useSchemaNames } from '../../hooks/useSchemaNames';
 import { clearAgentPageContext, setAgentPageContext } from '../../agent/agentContext';
 
@@ -127,8 +128,11 @@ export default function MapPage() {
 
   const { data: schemaNames = [], isLoading: schemasLoading, error: schemasError } = useSchemaNames();
   const { geoTables: schemaTables, isLoading: tablesLoading, error: tablesError } = useGeoTables(selectedSchema);
-  const { compare: compareLayers } = useLayerOrder([selectedSchema, ...activeLayers.map((l) => l.schema)]);
+  const { compare: compareLayers, infoOf } = useLayerOrder([selectedSchema, ...activeLayers.map((l) => l.schema)]);
   const visibleTables = [...schemaTables].sort(compareLayers);
+  const layerGroups = groupLayers(visibleTables, infoOf, lang);
+  /** Groups the user has folded or unfolded by hand, keyed by schema and group name. */
+  const [chosenOpen, setChosenOpen] = useState<Record<string, boolean>>({});
   const compareRef = useRef(compareLayers);
   compareRef.current = compareLayers;
 
@@ -551,7 +555,10 @@ export default function MapPage() {
     (gt: GeoTable, checked: boolean) => {
       if (checked) {
         addActiveLayer(gt);
-        addLayer(gt, { fit: true });
+        const al = mapStore
+          .get()
+          .activeLayers.find((x) => x.schema === gt.schema && x.table === gt.table);
+        if (al) applyRendering(al, { fit: true });
       } else {
         const al = mapStore
           .get()
@@ -561,7 +568,7 @@ export default function MapPage() {
         else removeLayer(gt);
       }
     },
-    [addLayer, removeLayer, removeRendering],
+    [applyRendering, removeLayer, removeRendering],
   );
 
   const handleModeChange = useCallback(
@@ -721,66 +728,104 @@ export default function MapPage() {
               {selectedSchema && !tablesLoading && !tablesError && visibleTables.length === 0 && (
                 <Text type="secondary">{t('map.noGeoTables')}</Text>
               )}
-              {visibleTables.map((gt) => {
-                const sid = sourceId(gt);
-                const al = activeLayers.find((x) => x.schema === gt.schema && x.table === gt.table);
-                const err = wmsErrors.get(wmsSourceId(gt));
+              {layerGroups.map((group) => {
+                const groupKey = `${selectedSchema}/${group.name ?? ''}`;
+                const open = groupIsOpen(chosenOpen[groupKey], layerGroups.length === 1, group.layers.some(isActive));
+                const setOpen = (v: boolean) => setChosenOpen((c) => ({ ...c, [groupKey]: v }));
                 return (
-                  <div key={sid} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <Text ellipsis style={{ flex: 1, marginRight: 8 }}>
-                        {gt.table}
+                  <div key={groupKey} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      aria-expanded={open}
+                      style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
+                      onClick={() => setOpen(!open)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setOpen(!open);
+                        }
+                      }}
+                    >
+                      {open ? <DownOutlined style={{ fontSize: 10 }} /> : <RightOutlined style={{ fontSize: 10 }} />}
+                      <Text strong ellipsis style={{ flex: 1 }} type={group.name === null ? 'secondary' : undefined}>
+                        {group.name ?? t('map.ungrouped')}
                       </Text>
-                      {err && (
-                        <Tooltip title={err}>
-                          <WarningOutlined style={{ color: '#faad14', marginRight: 4 }} />
-                        </Tooltip>
-                      )}
-                      <Tooltip title={t('map.editWmsStyling')}>
-                        <Button
-                          size="small"
-                          type="text"
-                          icon={<BgColorsOutlined />}
-                          onClick={() => openStyleEditor(gt)}
-                        />
-                      </Tooltip>
-                      <Tooltip title={t('map.clearTileCache')}>
-                        <Button
-                          size="small"
-                          type="text"
-                          icon={<ClearOutlined />}
-                          onClick={() => {
-                            setClearScope('all');
-                            setClearCacheTarget(gt);
-                          }}
-                        />
-                      </Tooltip>
-                      <Switch
-                        size="small"
-                        checked={isActive(gt)}
-                        loading={layerLoading.has(sid)}
-                        disabled={!mapReady}
-                        onChange={(checked) => handleToggle(gt, checked)}
-                      />
+                      <Text type="secondary" style={{ fontSize: 12 }}>{group.layers.length}</Text>
                     </div>
-                    {al && (
-                      <Segmented
-                        size="small"
-                        block
-                        value={al.renderMode}
-                        options={[
-                          // i18n-ignore
-                          { label: 'GeoJSON', value: 'geojson' },
-                          // i18n-ignore
-                          { label: 'WMS', value: 'wms' },
-                          // i18n-ignore
-                          { label: 'Tiles', value: 'tiles' },
-                          // i18n-ignore
-                          { label: 'MVT', value: 'mvt' },
-                        ]}
-                        onChange={(v) => handleModeChange(al, v as RenderMode)}
-                      />
-                    )}
+                    {open && group.layers.map((gt) => {
+                        const sid = sourceId(gt);
+                        const al = activeLayers.find((x) => x.schema === gt.schema && x.table === gt.table);
+                        const err = wmsErrors.get(wmsSourceId(gt));
+                        const info = infoOf(gt);
+                        // The table name is only repeated under a title; the geometry type is shown as the server gives it.
+                        const secondLine = [info.title ? gt.table : null, info.geomType].filter(Boolean).join(' · ');
+                        return (
+                          <div key={sid} style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingLeft: 16 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <div style={{ flex: 1, minWidth: 0, marginRight: 8, display: 'flex', flexDirection: 'column' }}>
+                                <Text ellipsis title={[gt.schema, gt.table].join('.')}>{info.title ?? gt.table}</Text>
+                                {secondLine && (
+                                  <Text ellipsis type="secondary" style={{ fontSize: 11 }}>{secondLine}</Text>
+                                )}
+                              </div>
+                              {err && (
+                                <Tooltip title={err}>
+                                  <WarningOutlined style={{ color: '#faad14', marginRight: 4 }} />
+                                </Tooltip>
+                              )}
+                              <Tooltip title={t('map.editWmsStyling')}>
+                                <Button
+                                  size="small"
+                                  type="text"
+                                  icon={<BgColorsOutlined />}
+                                  onClick={() => openStyleEditor(gt)}
+                                />
+                              </Tooltip>
+                              <Tooltip title={t('map.clearTileCache')}>
+                                <Button
+                                  size="small"
+                                  type="text"
+                                  icon={<ClearOutlined />}
+                                  onClick={() => {
+                                    setClearScope('all');
+                                    setClearCacheTarget(gt);
+                                  }}
+                                />
+                              </Tooltip>
+                              <Switch
+                                size="small"
+                                checked={isActive(gt)}
+                                loading={layerLoading.has(sid)}
+                                disabled={!mapReady}
+                                onChange={(checked) => {
+                                  // Keep the group unfolded when its last layer is switched off.
+                                  setOpen(true);
+                                  handleToggle(gt, checked);
+                                }}
+                              />
+                            </div>
+                            {al && (
+                              <Segmented
+                                size="small"
+                                block
+                                value={al.renderMode}
+                                options={[
+                                  // i18n-ignore
+                                  { label: 'GeoJSON', value: 'geojson' },
+                                  // i18n-ignore
+                                  { label: 'WMS', value: 'wms' },
+                                  // i18n-ignore
+                                  { label: 'Tiles', value: 'tiles' },
+                                  // i18n-ignore
+                                  { label: 'MVT', value: 'mvt' },
+                                ]}
+                                onChange={(v) => handleModeChange(al, v as RenderMode)}
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
                   </div>
                 );
               })}

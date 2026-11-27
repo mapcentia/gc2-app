@@ -158,6 +158,7 @@
   },
   "map": {
     "layers": "Layers",
+    "ungrouped": "Ungrouped",
     "selectSchema": "Select schema",
     "saveStartView": "Save current view as this schema's start view",
     "noGeoTables": "No tables with geometry columns in this schema.",
