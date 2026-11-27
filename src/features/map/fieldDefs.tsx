@@ -5,12 +5,14 @@ import { AutoComplete, Button, ColorPicker, Dropdown, Input, InputNumber, Select
 import { PlusOutlined } from '@ant-design/icons';
 import { bracketQuery, insertField, suggest } from './fieldNames';
 import { useLayerFields } from './layerColumns';
+import { symbolShape, type MapSymbol } from './symbols';
+import { useMapSymbols } from './useMapSymbols';
 
 export interface FieldDef {
   key: string;
   label: string;
   /** numberOrField: a number, or one of the layer's numeric fields. fieldText: text with "[field]" references. */
-  input: 'text' | 'number' | 'color' | 'select' | 'switch' | 'numberOrField' | 'fieldText';
+  input: 'text' | 'number' | 'color' | 'select' | 'switch' | 'numberOrField' | 'fieldText' | 'symbol';
   options?: string[];
 }
 
@@ -27,6 +29,49 @@ function NumberOrFieldInput({ value, onChange }: { value: unknown; onChange: (v:
       allowClear
       value={text}
       options={suggest(numeric, text).map((n) => ({ value: n }))}
+      onChange={(v) => onChange(v ?? '')}
+    />
+  );
+}
+
+const SYMBOL_BOX = 14;
+
+/** The symbol's shape in the text colour, or an empty box so the names line up. */
+function SymbolDrawing({ symbol }: { symbol: MapSymbol }) {
+  const shape = symbolShape(symbol, SYMBOL_BOX);
+  const paint = shape?.filled
+    ? { fill: 'currentColor' }
+    : { fill: 'none', stroke: 'currentColor', strokeWidth: 1.5 };
+  return (
+    <svg width={SYMBOL_BOX} height={SYMBOL_BOX} viewBox={`0 0 ${SYMBOL_BOX} ${SYMBOL_BOX}`} aria-hidden style={{ flex: 'none' }}>
+      {shape?.kind === 'path' && <path d={shape.d} {...paint} />}
+      {shape?.kind === 'ellipse' && <ellipse cx={shape.cx} cy={shape.cy} rx={shape.rx} ry={shape.ry} {...paint} />}
+    </svg>
+  );
+}
+
+/** Free text that suggests the mapfile's symbols; an image URL or "[field]" can still be typed. */
+function SymbolInput({ value, onChange }: { value: unknown; onChange: (v: unknown) => void }) {
+  const symbols = useMapSymbols();
+  const text = asText(value);
+  const offered = new Set(suggest(symbols.map((s) => s.name), text));
+  return (
+    <AutoComplete
+      size="small"
+      style={{ width: '100%' }}
+      allowClear
+      value={text}
+      options={symbols
+        .filter((s) => offered.has(s.name))
+        .map((s) => ({
+          value: s.name,
+          label: (
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <SymbolDrawing symbol={s} />
+              {s.name}
+            </span>
+          ),
+        }))}
       onChange={(v) => onChange(v ?? '')}
     />
   );
@@ -124,6 +169,8 @@ export function FieldInput({
       return <NumberOrFieldInput value={value} onChange={onChange} />;
     case 'fieldText':
       return <FieldTextInput value={value} onChange={onChange} />;
+    case 'symbol':
+      return <SymbolInput value={value} onChange={onChange} />;
     case 'color':
       return (
         <ColorPicker
@@ -205,7 +252,7 @@ export const STYLE_FIELDS: FieldDef[] = [
   { key: 'color', label: 'Fill color', input: 'color' },
   { key: 'outlinecolor', label: 'Outline color', input: 'color' },
   { key: 'width', label: 'Line width', input: 'numberOrField' },
-  { key: 'symbol', label: 'Symbol', input: 'text' },
+  { key: 'symbol', label: 'Symbol', input: 'symbol' },
   { key: 'size', label: 'Size', input: 'numberOrField' },
   { key: 'angle', label: 'Angle', input: 'numberOrField' },
   { key: 'gap', label: 'Gap', input: 'number' },
