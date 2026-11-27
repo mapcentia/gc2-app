@@ -183,6 +183,7 @@
     "addClass": "Tilføj class",
     "addStyle": "Tilføj style",
     "addLabel": "Tilføj label",
+    "insertField": "Indsæt felt",
     "stylesTab": "Styles ({{n}})",
     "labelsTab": "Labels ({{n}})",
     "classes": "Classes",

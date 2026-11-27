@@ -183,6 +183,7 @@
     "addClass": "Add class",
     "addStyle": "Add style",
     "addLabel": "Add label",
+    "insertField": "Insert field",
     "stylesTab": "Styles ({{n}})",
     "labelsTab": "Labels ({{n}})",
     "classes": "Classes",

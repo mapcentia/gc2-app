@@ -1,12 +1,113 @@
-import { Fragment } from 'react';
+import { Fragment, useRef, useState } from 'react';
+import type { SyntheticEvent } from 'react';
 import i18n from '../../i18n';
-import { ColorPicker, Input, InputNumber, Select, Switch, Typography } from 'antd';
+import { AutoComplete, Button, ColorPicker, Dropdown, Input, InputNumber, Select, Space, Switch, Tooltip, Typography } from 'antd';
+import { PlusOutlined } from '@ant-design/icons';
+import { bracketQuery, insertField, suggest } from './fieldNames';
+import { useLayerFields } from './layerColumns';
 
 export interface FieldDef {
   key: string;
   label: string;
-  input: 'text' | 'number' | 'color' | 'select' | 'switch';
+  /** numberOrField: a number, or one of the layer's numeric fields. fieldText: text with "[field]" references. */
+  input: 'text' | 'number' | 'color' | 'select' | 'switch' | 'numberOrField' | 'fieldText';
   options?: string[];
+}
+
+const asText = (value: unknown) => (typeof value === 'number' ? String(value) : typeof value === 'string' ? value : '');
+
+/** Free text that suggests the layer's numeric fields; the field name is stored as it is, without brackets. */
+function NumberOrFieldInput({ value, onChange }: { value: unknown; onChange: (v: unknown) => void }) {
+  const { numeric } = useLayerFields();
+  const text = asText(value);
+  return (
+    <AutoComplete
+      size="small"
+      style={{ width: '100%' }}
+      allowClear
+      value={text}
+      options={suggest(numeric, text).map((n) => ({ value: n }))}
+      onChange={(v) => onChange(v ?? '')}
+    />
+  );
+}
+
+/**
+ * Label text such as "Plan: [plannr] [plannavn]". A field is put in at the cursor,
+ * from the button's list or from the list that opens when "[" is typed.
+ */
+function FieldTextInput({ value, onChange }: { value: unknown; onChange: (v: unknown) => void }) {
+  const { label } = useLayerFields();
+  const text = asText(value);
+  // Where the cursor was last seen in the box; the button takes focus away before it is used.
+  const selection = useRef<[number, number] | null>(null);
+  const [cursor, setCursor] = useState(text.length);
+  const box = useRef<HTMLDivElement>(null);
+
+  const track = (e: SyntheticEvent) => {
+    const el = e.target as HTMLInputElement;
+    if (typeof el.selectionStart !== 'number') return;
+    selection.current = [el.selectionStart, el.selectionEnd ?? el.selectionStart];
+    setCursor(el.selectionStart);
+  };
+  const moveCursor = (to: number) => {
+    selection.current = [to, to];
+    setCursor(to);
+    requestAnimationFrame(() => {
+      const el = box.current?.querySelector('input');
+      el?.focus();
+      el?.setSelectionRange(to, to);
+    });
+  };
+
+  const typed = bracketQuery(text, cursor);
+  // Each option's value is the whole text with that field put in, so choosing one needs no special handling.
+  const completions =
+    typed === null
+      ? []
+      : suggest(label, typed).map((n) => {
+          const done = insertField(text, cursor, cursor, n);
+          return { value: done.text, label: `[${n}]`, cursor: done.cursor };
+        });
+
+  const insertFromButton = (name: string) => {
+    const [start, end] = selection.current ?? [text.length, text.length];
+    const done = insertField(text, Math.min(start, text.length), Math.min(end, text.length), name);
+    onChange(done.text);
+    moveCursor(done.cursor);
+  };
+
+  return (
+    <div ref={box}>
+      <Space.Compact style={{ width: '100%' }}>
+        <AutoComplete
+          size="small"
+          style={{ width: '100%' }}
+          value={text}
+          options={completions}
+          onChange={(v) => onChange(v ?? '')}
+          onSelect={(_v, option) => moveCursor(option.cursor)}
+          onKeyUp={track}
+          onClick={track}
+          onBlur={track}
+        />
+        {label.length > 0 && (
+          <Dropdown
+            trigger={['click']}
+            menu={{
+              style: { maxHeight: 280, overflowY: 'auto' },
+              items: label.map((n) => ({ key: n, label: n })),
+              onClick: ({ key }) => insertFromButton(key),
+            }}
+          >
+            <Tooltip title={i18n.t('map.insertField')}>
+              <Button size="small" icon={<PlusOutlined />} />
+            </Tooltip>
+          </Dropdown>
+        )}
+      </Space.Compact>
+    </div>
+  );
 }
 
 export function FieldInput({
@@ -19,6 +120,10 @@ export function FieldInput({
   onChange: (v: unknown) => void;
 }) {
   switch (def.input) {
+    case 'numberOrField':
+      return <NumberOrFieldInput value={value} onChange={onChange} />;
+    case 'fieldText':
+      return <FieldTextInput value={value} onChange={onChange} />;
     case 'color':
       return (
         <ColorPicker
@@ -99,10 +204,10 @@ export const STYLE_FIELDS: FieldDef[] = [
   { key: 'name', label: 'Name', input: 'text' },
   { key: 'color', label: 'Fill color', input: 'color' },
   { key: 'outlinecolor', label: 'Outline color', input: 'color' },
-  { key: 'width', label: 'Line width', input: 'number' },
+  { key: 'width', label: 'Line width', input: 'numberOrField' },
   { key: 'symbol', label: 'Symbol', input: 'text' },
-  { key: 'size', label: 'Size', input: 'text' },
-  { key: 'angle', label: 'Angle', input: 'text' },
+  { key: 'size', label: 'Size', input: 'numberOrField' },
+  { key: 'angle', label: 'Angle', input: 'numberOrField' },
   { key: 'gap', label: 'Gap', input: 'number' },
   { key: 'opacity', label: 'Opacity (0-100)', input: 'number' },
   { key: 'pattern', label: 'Dash pattern', input: 'text' },
@@ -115,16 +220,16 @@ export const STYLE_FIELDS: FieldDef[] = [
   },
   { key: 'minsize', label: 'Min size', input: 'number' },
   { key: 'maxsize', label: 'Max size', input: 'number' },
-  { key: 'offsetx', label: 'Offset X', input: 'text' },
-  { key: 'offsety', label: 'Offset Y', input: 'text' },
-  { key: 'polaroffsetr', label: 'Polar offset radius', input: 'text' },
-  { key: 'polaroffsetd', label: 'Polar offset angle', input: 'text' },
+  { key: 'offsetx', label: 'Offset X', input: 'numberOrField' },
+  { key: 'offsety', label: 'Offset Y', input: 'numberOrField' },
+  { key: 'polaroffsetr', label: 'Polar offset radius', input: 'numberOrField' },
+  { key: 'polaroffsetd', label: 'Polar offset angle', input: 'numberOrField' },
 ];
 
 export const LABEL_FIELDS: FieldDef[] = [
   { key: 'name', label: 'Name', input: 'text' },
   { key: 'on', label: 'Enabled', input: 'switch' },
-  { key: 'text', label: 'Text', input: 'text' },
+  { key: 'text', label: 'Text', input: 'fieldText' },
   { key: 'expression', label: 'Expression', input: 'text' },
   { key: 'font', label: 'Font', input: 'text' },
   {
@@ -133,7 +238,7 @@ export const LABEL_FIELDS: FieldDef[] = [
     input: 'select',
     options: ['normal', 'bold', 'italic', 'bolditalic'],
   },
-  { key: 'size', label: 'Size', input: 'text' },
+  { key: 'size', label: 'Size', input: 'numberOrField' },
   { key: 'color', label: 'Color', input: 'color' },
   { key: 'outlinecolor', label: 'Outline color', input: 'color' },
   {
@@ -144,7 +249,7 @@ export const LABEL_FIELDS: FieldDef[] = [
   },
   { key: 'buffer', label: 'Buffer', input: 'number' },
   { key: 'repeatdistance', label: 'Repeat distance', input: 'number' },
-  { key: 'angle', label: 'Angle', input: 'text' },
+  { key: 'angle', label: 'Angle', input: 'numberOrField' },
   { key: 'backgroundcolor', label: 'Background color', input: 'color' },
   { key: 'backgroundpadding', label: 'Background padding', input: 'number' },
   { key: 'offsetx', label: 'Offset X', input: 'text' },

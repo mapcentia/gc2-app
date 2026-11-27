@@ -9,6 +9,7 @@ import { bumpWmsRefresh, closeStyleEditor, useMapStore } from './mapStore';
 import { layerKeyOf, useLayer, useSaveLayer } from './layerQueries';
 import { FieldGrid, LAYER_PROP_GROUPS } from './fieldDefs';
 import ClassesEditor from './ClassesEditor';
+import { LayerFieldsContext, useLayerFieldsQuery } from './layerColumns';
 
 export default function LayerStyleDrawer() {
   const { t } = useTranslation();
@@ -16,6 +17,7 @@ export default function LayerStyleDrawer() {
   const key = styleEditorLayer ? layerKeyOf(styleEditorLayer) : null;
   const { data, isLoading, error } = useLayer(key);
   const saveLayer = useSaveLayer();
+  const layerFields = useLayerFieldsQuery(styleEditorLayer?.schema, styleEditorLayer?.table);
   const [draft, setDraft] = useState<Layer | null>(null);
   const [dirty, setDirty] = useState(false);
   // Mirrors `dirty` synchronously so the resync effect below never clobbers edits.
@@ -109,7 +111,9 @@ export default function LayerStyleDrawer() {
               ),
             }))}
           />
-          <ClassesEditor classes={draft.classes ?? []} onChange={(classes) => update({ classes })} />
+          <LayerFieldsContext.Provider value={layerFields}>
+            <ClassesEditor classes={draft.classes ?? []} onChange={(classes) => update({ classes })} />
+          </LayerFieldsContext.Provider>
         </Space>
       )}
     </Drawer>
