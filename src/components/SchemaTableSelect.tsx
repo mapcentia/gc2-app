@@ -1,7 +1,8 @@
 import { Select, Space } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { useQuery } from '@tanstack/react-query';
-import { getStats } from '../baas/client';
+import { useSchemaNames, useTableSummary } from '../hooks/useSchemaNames';
+import { useMetaQuery } from '../hooks/useMetaQuery';
+import { relationNames } from './relationNames';
 
 interface Props {
   schema: string | null;
@@ -10,17 +11,19 @@ interface Props {
   onTableChange: (t: string) => void;
 }
 
+/**
+ * Pick a schema and one of its relations: tables, views, materialized views and
+ * foreign tables alike. (Database stats, used here before, only cover relations
+ * that take up storage, which left views out.)
+ */
 export default function SchemaTableSelect({ schema, table, onSchemaChange, onTableChange }: Props) {
   const { t } = useTranslation();
-  const { data: statsData } = useQuery({
-    queryKey: ['db-stats'],
-    queryFn: async () => await getStats().get(),
-    staleTime: 30_000,
-  });
+  const { data: schemaNames = [], isLoading: schemasLoading } = useSchemaNames();
+  const { data: tableList, isLoading: tablesLoading } = useTableSummary(schema);
+  const { data: metadata, isLoading: metaLoading } = useMetaQuery(schema ?? '', !!schema);
 
-  const allTables: { table_name: string; schema_name: string }[] = statsData?.tables ?? [];
-  const schemas: string[] = [...new Set(allTables.map((t) => t.schema_name))].sort();
-  const tables: string[] = allTables.filter((t) => t.schema_name === schema).map((t) => t.table_name).sort();
+  const schemas = schemaNames.map((s) => s.name).sort();
+  const tables = relationNames(schema, tableList, metadata);
 
   return (
     <Space>
@@ -30,15 +33,17 @@ export default function SchemaTableSelect({ schema, table, onSchemaChange, onTab
         onChange={(v) => { onSchemaChange(v); onTableChange(''); }}
         options={schemas.map((s) => ({ label: s, value: s }))}
         style={{ width: 200 }}
+        loading={schemasLoading}
         allowClear
       />
       <Select
         placeholder={t('components.tablePlaceholder')}
         value={table || undefined}
         onChange={onTableChange}
-        options={tables.map((t) => ({ label: t, value: t }))}
+        options={tables.map((name) => ({ label: name, value: name }))}
         style={{ width: 200 }}
         disabled={!schema}
+        loading={tablesLoading || metaLoading}
         allowClear
       />
     </Space>
