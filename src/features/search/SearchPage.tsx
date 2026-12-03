@@ -15,7 +15,7 @@ import CodeEditor from '../../components/CodeEditor';
 import ResultTable from '../../components/ResultTable';
 import SchemaTableSelect from '../../components/SchemaTableSelect';
 import MappingDrawer from './MappingDrawer';
-import SearchJobs, { useSearchJobs } from './SearchJobs';
+import SearchJobs, { useSearchJobs } from './SearchJobList';
 import { activeJobFor, justSucceeded } from './searchJobs';
 import { hitsToRows } from './mapping';
 import SearchError, { isFinalFailure, toSearchFailure, type SearchFailure } from './SearchError';

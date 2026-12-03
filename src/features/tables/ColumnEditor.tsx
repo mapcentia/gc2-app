@@ -7,7 +7,7 @@ import { useMetaQuery, invalidateMeta } from '../../hooks/useMetaQuery';
 import { getAdminClient, getErrorMessage } from '../../baas/adminClient';
 import { confirmDelete } from '../../components/ConfirmDelete';
 import ColumnFormDrawer from './ColumnFormDrawer';
-import { MetaExtrasDrawer, MetaExtrasForm } from './MetaExtras';
+import { MetaExtrasDrawer, MetaExtrasForm } from './MetaExtrasForm';
 import { COLUMN_EXTRAS, bulkValues, type ExtraValues } from './metaExtras';
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';

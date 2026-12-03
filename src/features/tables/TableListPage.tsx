@@ -13,7 +13,7 @@ import { useMetaQuery, invalidateMeta } from '../../hooks/useMetaQuery';
 import { useTableSummary, tableSummaryKey, SCHEMAS_KEY } from '../../hooks/useSchemaNames';
 import { getAdminClient, getErrorMessage } from '../../baas/adminClient';
 import BulkPrivilegeModal from './BulkPrivilegeModal';
-import { MetaExtrasDrawer, MetaExtrasForm } from './MetaExtras';
+import { MetaExtrasDrawer, MetaExtrasForm } from './MetaExtrasForm';
 import { RELATION_EXTRAS, bulkValues, visibleExtras, type ExtraValues } from './metaExtras';
 import { useAuth } from '../../auth/AuthProvider';
 import MetaPropertiesForm from '../../components/MetaPropertiesForm';
