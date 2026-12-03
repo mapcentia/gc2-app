@@ -466,7 +466,19 @@
     "mapClearConfirm": "Fjern overrides for alle kolonner? Intet gemmes, før du gemmer.",
     "mapSaveAndRebuild": "Gem og genbyg",
     "mapSaved": "Mapping gemt. Genbyg indekset for at tage den i brug.",
-    "mapBuiltWithErrors": "Indekset blev bygget, men nogle dokumenter fejlede"
+    "mapBuiltWithErrors": "Indekset blev bygget, men nogle dokumenter fejlede",
+    "jobs": "Search jobs",
+    "jobQueued": "Byg sat i kø. Følg det under Search jobs.",
+    "jobDone": "Søgeindeks bygget for {{relation}}",
+    "buildJobConfirm": "Byg søgeindekset (igen)? Byg sættes i kø som et job; et eksisterende indeks svarer på søgninger imens.",
+    "jobTable": "Table",
+    "jobIndexed": "Indekseret",
+    "noJobs": "Ingen search jobs endnu.",
+    "stopJobConfirm": "Stop dette search job?",
+    "jobCancelled": "Search job annulleret.",
+    "repeatJobConfirm": "Byg søgeindekset for {{relation}} igen?",
+    "jobRejected": "{{n}} dokument(er) blev afvist",
+    "jobHasRejected": "afviste dokumenter"
   },
   "scheduler": {
     "editJobTitle": "Rediger job: {{name}}",

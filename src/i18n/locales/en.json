@@ -466,7 +466,19 @@
     "mapClearConfirm": "Remove the overrides for every column? Nothing is stored until you save.",
     "mapSaveAndRebuild": "Save and rebuild",
     "mapSaved": "Mapping saved. Rebuild the index to apply it.",
-    "mapBuiltWithErrors": "The index was built, but some documents failed"
+    "mapBuiltWithErrors": "The index was built, but some documents failed",
+    "jobs": "Search jobs",
+    "jobQueued": "Build queued. Follow it under Search jobs.",
+    "jobDone": "Search index built for {{relation}}",
+    "buildJobConfirm": "Build the search index (again)? The build is queued as a job; an existing index answers searches meanwhile.",
+    "jobTable": "Table",
+    "jobIndexed": "Indexed",
+    "noJobs": "No search jobs yet.",
+    "stopJobConfirm": "Stop this search job?",
+    "jobCancelled": "Search job cancelled.",
+    "repeatJobConfirm": "Build the search index for {{relation}} again?",
+    "jobRejected": "{{n}} document(s) were rejected",
+    "jobHasRejected": "rejected documents"
   },
   "scheduler": {
     "editJobTitle": "Edit job: {{name}}",

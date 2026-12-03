@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Alert, Button, Card, Drawer, Form, Input, InputNumber, Popconfirm, Segmented, Select, Space, Spin, Typography,
 } from 'antd';
 import { BuildOutlined, DeleteOutlined, ProfileOutlined, SearchOutlined, SettingOutlined } from '@ant-design/icons';
 import { Search } from '@mapcentia/gc2-sdk';
-import type { SearchResult } from '@mapcentia/gc2-sdk';
+import type { SearchJob, SearchResult } from '@mapcentia/gc2-sdk';
 import { message } from '../../utils/message';
 import { getAdminClient, getErrorMessage } from '../../baas/adminClient';
 import { useAuth } from '../../auth/AuthProvider';
@@ -15,6 +15,8 @@ import CodeEditor from '../../components/CodeEditor';
 import ResultTable from '../../components/ResultTable';
 import SchemaTableSelect from '../../components/SchemaTableSelect';
 import MappingDrawer from './MappingDrawer';
+import SearchJobs, { useSearchJobs } from './SearchJobs';
+import { activeJobFor, justSucceeded } from './searchJobs';
 import { hitsToRows } from './mapping';
 import SearchError, { isFinalFailure, toSearchFailure, type SearchFailure } from './SearchError';
 
@@ -77,6 +79,21 @@ export default function SearchPage() {
     setSearchError(null);
   };
 
+  // Builds go through a job when the server has them; the list is the owner's.
+  const jobs = useSearchJobs(isOwner);
+  const jobList = jobs.query.data;
+  const activeJob = activeJobFor(jobList, schema, table);
+  const seenJobs = useRef<SearchJob[] | undefined>(undefined);
+  useEffect(() => {
+    for (const job of justSucceeded(seenJobs.current, jobList)) {
+      message.success(t('search.jobDone', { relation: [job.schema, job.table].join('.') }));
+      // What is on screen came from the index that was just replaced.
+      if (job.schema === schema && job.table === table) reset();
+    }
+    seenJobs.current = jobList;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jobList]);
+
   const runSearch = async () => {
     if (!schema || !table) return;
     if (mode === 'dsl' && !dslParsed.value) return;
@@ -105,6 +122,11 @@ export default function SearchPage() {
     if (!schema || !table) return false;
     setBuilding(true);
     try {
+      if (jobs.supported) {
+        await jobs.queue(schema, table);
+        message.success(t('search.jobQueued'));
+        return false;
+      }
       const built = await searchClient().buildSearchIndex(schema, table);
       if (built.errors) {
         message.warning(t('search.builtWithErrors', { n: formatNumber(built.errors_in?.length ?? 0) }));
@@ -186,21 +208,21 @@ export default function SearchPage() {
         {isOwner && (
           <>
             <Popconfirm
-              title={t('search.buildConfirm')}
+              title={t(jobs.supported ? 'search.buildJobConfirm' : 'search.buildConfirm')}
               okText={t('search.buildIndex')}
               placement="bottomLeft"
               styles={{ root: { maxWidth: 360 } }}
               onConfirm={handleBuild}
               disabled={!hasRelation}
             >
-              <Button icon={<BuildOutlined />} loading={building} disabled={!hasRelation}>
+              <Button icon={<BuildOutlined />} loading={building || !!activeJob} disabled={!hasRelation}>
                 {t('search.buildIndex')}
               </Button>
             </Popconfirm>
             <Button icon={<ProfileOutlined />} onClick={() => setMappingOpen(true)} disabled={!hasRelation}>
               {t('search.mapping')}
             </Button>
-            <Button danger icon={<DeleteOutlined />} onClick={handleDrop} disabled={!hasRelation || building}>
+            <Button danger icon={<DeleteOutlined />} onClick={handleDrop} disabled={!hasRelation || building || !!activeJob}>
               {t('search.dropIndex')}
             </Button>
           </>
@@ -269,7 +291,7 @@ export default function SearchPage() {
         <SearchError
           failure={searchError}
           isOwner={isOwner}
-          building={building}
+          building={building || !!activeJob}
           onBuild={async () => { if (await handleBuild()) runRef.current(); }}
         />
       )}
@@ -300,7 +322,14 @@ export default function SearchPage() {
           open={mappingOpen}
           onClose={() => setMappingOpen(false)}
           onRebuilt={reset}
+          queueBuild={jobs.supported ? () => jobs.queue(schema, table) : undefined}
         />
+      )}
+
+      {jobs.supported && (
+        <div style={{ marginTop: 24 }}>
+          <SearchJobs jobs={jobs} />
+        </div>
       )}
 
       <Drawer

@@ -25,6 +25,8 @@ interface Props {
   onClose: () => void;
   /** Called after the index was rebuilt, so the page can drop results from the old index. */
   onRebuilt: () => void;
+  /** Queues the rebuild as a job; without it the index is rebuilt while the drawer waits. */
+  queueBuild?: () => Promise<void>;
 }
 
 interface Row {
@@ -46,7 +48,7 @@ const str = (v: unknown): string | undefined => (typeof v === 'string' && v !== 
 const boolValue = (v: unknown): string | undefined =>
   typeof v === 'boolean' ? String(v) : typeof v === 'string' && v !== '' ? v : undefined;
 
-export default function MappingDrawer({ schema, table, open, onClose, onRebuilt }: Props) {
+export default function MappingDrawer({ schema, table, open, onClose, onRebuilt, queueBuild }: Props) {
   const { t } = useTranslation();
   const rel = `${schema}.${table}`;
 
@@ -160,6 +162,11 @@ export default function MappingDrawer({ schema, table, open, onClose, onRebuilt 
       queryClient.invalidateQueries({ queryKey: ['metadata', rel] });
       if (!rebuild) {
         message.success(t('search.mapSaved'));
+        return;
+      }
+      if (queueBuild) {
+        await queueBuild();
+        setOutcome({ type: 'success', message: t('search.jobQueued') });
         return;
       }
       const res = await new Search(getAdminClient().http).buildSearchIndex(schema, table);
