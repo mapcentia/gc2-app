@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link } from 'react-router-dom';
 import { useQueries } from '@tanstack/react-query';
 import { Alert, Button, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd';
 import { CheckOutlined, ReloadOutlined } from '@ant-design/icons';
