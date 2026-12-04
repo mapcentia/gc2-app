@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Tabs, Spin, Alert, Button, Descriptions, Tag } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
@@ -12,6 +12,8 @@ import IndexManager from './IndexManager';
 import PrivilegeManager from './PrivilegeManager';
 import WorkflowManager from './WorkflowManager';
 import { tableWorkflowState } from './workflowRoles';
+import ViewManager from './ViewManager';
+import { getView, viewKey } from './views';
 
 type RelationType = 'TABLE' | 'VIEW' | 'MATERIALIZED VIEW' | 'FOREIGN TABLE';
 
@@ -39,9 +41,23 @@ export default function TableDetailPage() {
     staleTime: 30_000,
   });
 
-  const refetch = () => queryClient.invalidateQueries({ queryKey });
+  // The view routes are the database owner's, and newer than the table routes: no answer, no tab.
+  const [searchParams] = useSearchParams();
+  const relType = (data as { _type?: string } | undefined)?._type;
+  const viewQuery = useQuery({
+    queryKey: viewKey(schema, table),
+    queryFn: async () => await getView(schema!, table!),
+    enabled: relType === 'VIEW' || relType === 'MATERIALIZED VIEW',
+    retry: false,
+    staleTime: 30_000,
+  });
 
-  if (isLoading) return <Spin />;
+  const refetch = () => {
+    queryClient.invalidateQueries({ queryKey });
+    queryClient.invalidateQueries({ queryKey: viewKey(schema, table) });
+  };
+
+  if (isLoading || viewQuery.isLoading) return <Spin />;
   if (error) return <Alert type="error" message={String(error)} />;
 
   const tableData = data as any;
@@ -67,7 +83,7 @@ export default function TableDetailPage() {
           <Descriptions.Item label={t('tables.comment')}>{tableData.comment}</Descriptions.Item>
         </Descriptions>
       )}
-      <Tabs items={[
+      <Tabs defaultActiveKey={searchParams.get('tab') ?? 'columns'} items={[
         { key: 'columns', label: t('tables.columnsTab', { count: columns.length }),
           children: <ColumnEditor schema={schema!} table={table!} columns={columns} onRefresh={refetch} />,
         },
@@ -83,6 +99,10 @@ export default function TableDetailPage() {
         // i18n-ignore
         ...(workflowState ? [{ key: 'workflow', label: 'Workflow',
           children: <WorkflowManager schema={schema!} table={table!} versioning={workflowState.versioning} workflow={workflowState.workflow} onRefresh={refetch} />,
+        }] : []),
+        // i18n-ignore
+        ...(viewQuery.data ? [{ key: 'view', label: 'View',
+          children: <ViewManager schema={schema!} view={viewQuery.data} onRefresh={refetch} />,
         }] : []),
         { key: 'data', label: t('tables.dataTab'),
           children: <DataEditor schema={schema!} table={table!} columns={columns} constraints={constraints} />,

@@ -203,7 +203,26 @@
       "link_prefix": "Text put before the value to make the link.",
       "link_suffix": "Text put after the value to make the link.",
       "template": "Mustache template used to present the value."
-    }
+    },
+    "newView": "New view",
+    "createView": "Create view",
+    "viewCreated": "View \"{{name}}\" created",
+    "viewDefinition": "Definition",
+    "viewSelectHelp": "A SELECT statement.",
+    "viewMaterializedHelp": "Created empty; it cannot be read until it has been refreshed the first time.",
+    "viewDefinitionHelp": "The view's SELECT. Existing columns must be kept when it is replaced.",
+    "viewMatDefinitionHelp": "The definition of a materialized view cannot be replaced. Drop the view and create it again to change it.",
+    "viewSaved": "Definition saved",
+    "viewNotPopulated": "This materialized view has not been refreshed yet, so it holds no data and cannot be read or drawn. Refresh it first.",
+    "viewRefresh": "Refresh view",
+    "viewConcurrentlyTip": "Refreshes without blocking readers. Needs a unique index and data already in the view.",
+    "viewRefreshQueued": "Refresh queued. The server starts it within a minute.",
+    "viewRefreshDone": "{{name}} has been refreshed",
+    "viewRefreshes": "Refreshes",
+    "viewNoRefreshes": "No refreshes yet.",
+    "viewStopConfirm": "Stop this refresh?",
+    "viewRefreshCancelled": "Refresh cancelled.",
+    "viewStaleTip": "Running, but silent for 5 minutes."
   },
   "map": {
     "layers": "Layers",

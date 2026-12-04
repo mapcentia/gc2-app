@@ -13,6 +13,8 @@ import { useMetaQuery, invalidateMeta } from '../../hooks/useMetaQuery';
 import { useTableSummary, tableSummaryKey, SCHEMAS_KEY } from '../../hooks/useSchemaNames';
 import { getAdminClient, getErrorMessage } from '../../baas/adminClient';
 import BulkPrivilegeModal from './BulkPrivilegeModal';
+import CreateViewDrawer from './CreateViewDrawer';
+import { getViews, viewsKey } from './views';
 import { MetaExtrasDrawer, MetaExtrasForm } from './MetaExtrasForm';
 import { RELATION_EXTRAS, bulkValues, visibleExtras, type ExtraValues } from './metaExtras';
 import { useAuth } from '../../auth/AuthProvider';
@@ -120,6 +122,9 @@ function TablesPanel({ schema }: { schema: string }) {
 
   // A table's full definition is only fetched on its own page.
   const { data, isLoading, error } = useTableSummary(schema);
+  // Answers only for the database owner on a server that has the view routes; otherwise no "new view".
+  const [createViewOpen, setCreateViewOpen] = useState(false);
+  const viewsQuery = useQuery({ queryKey: viewsKey(schema), queryFn: async () => await getViews(schema), retry: false, staleTime: 60_000 });
 
   const tables =
     data?.map((t) => ({
@@ -435,6 +440,9 @@ function TablesPanel({ schema }: { schema: string }) {
             {t('tables.editPrivileges', { count: selectedRows.length })}
           </Button>
         )}
+        {viewsQuery.isSuccess && (
+          <Button icon={<PlusOutlined />} onClick={() => setCreateViewOpen(true)}>{t('tables.newView')}</Button>
+        )}
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>{t('tables.newTable')}</Button>
       </Space>
       <Input.Search placeholder={t('tables.searchTables')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ marginBottom: 12, maxWidth: 300 }} />
@@ -638,6 +646,18 @@ function TablesPanel({ schema }: { schema: string }) {
         tables={selectedRows}
         onClose={() => setPrivOpen(false)}
         onApplied={() => setSelectedRows([])}
+      />
+      <CreateViewDrawer
+        schema={schema}
+        open={createViewOpen}
+        onClose={() => setCreateViewOpen(false)}
+        onCreated={(name) => {
+          setCreateViewOpen(false);
+          queryClient.invalidateQueries({ queryKey });
+          queryClient.invalidateQueries({ queryKey: SCHEMAS_KEY });
+          queryClient.invalidateQueries({ queryKey: viewsKey(schema) });
+          navigate(`/schemas/${schema}/tables/${name}?tab=view`);
+        }}
       />
       <Drawer title={t('tables.createTable')} open={createOpen} onClose={() => setCreateOpen(false)} width={400}
         extra={<Button type="primary" onClick={handleCreate} loading={saving}>{t('common.save')}</Button>}>

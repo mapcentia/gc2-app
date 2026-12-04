@@ -203,7 +203,26 @@
       "link_prefix": "Tekst, der sættes foran værdien for at danne linket.",
       "link_suffix": "Tekst, der sættes efter værdien for at danne linket.",
       "template": "Mustache-template, der bruges til at vise værdien."
-    }
+    },
+    "newView": "Nyt view",
+    "createView": "Opret view",
+    "viewCreated": "View \"{{name}}\" oprettet",
+    "viewDefinition": "Definition",
+    "viewSelectHelp": "En SELECT-sætning.",
+    "viewMaterializedHelp": "Oprettes tomt; det kan først læses, når det er opfrisket første gang.",
+    "viewDefinitionHelp": "Viewets SELECT. Eksisterende kolonner skal bevares, når den erstattes.",
+    "viewMatDefinitionHelp": "Definitionen af et materialized view kan ikke erstattes. Slet viewet og opret det igen for at ændre den.",
+    "viewSaved": "Definition gemt",
+    "viewNotPopulated": "Dette materialized view er ikke opfrisket endnu, så det har ingen data og kan ikke læses eller tegnes. Opfrisk det først.",
+    "viewRefresh": "Opfrisk view",
+    "viewConcurrentlyTip": "Opfrisker uden at blokere læsere. Kræver et unikt indeks, og at viewet allerede har data.",
+    "viewRefreshQueued": "Opfriskning sat i kø. Serveren starter den inden for et minut.",
+    "viewRefreshDone": "{{name}} er opfrisket",
+    "viewRefreshes": "Opfriskninger",
+    "viewNoRefreshes": "Ingen opfriskninger endnu.",
+    "viewStopConfirm": "Stop denne opfriskning?",
+    "viewRefreshCancelled": "Opfriskning annulleret.",
+    "viewStaleTip": "Kører, men har været tavs i 5 minutter."
   },
   "map": {
     "layers": "Layers",
