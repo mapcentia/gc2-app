@@ -25,7 +25,7 @@ export default function AgentDrawer() {
   return (
     <Drawer
       // i18n-ignore
-      title="GC2 AI"
+      title="GC2 Agent"
       placement="right"
       width={480}
       open={open}
