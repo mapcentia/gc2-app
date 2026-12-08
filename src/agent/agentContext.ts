@@ -14,5 +14,5 @@ export const clearAgentPageContext = (key: string): void => {
 export const getAgentContext = (): AppContext => {
   const data: Record<string, unknown> = { page: window.location.pathname };
   for (const [key, value] of contributions) data[key] = value;
-  return { app: 'centia-app', data };
+  return { app: 'gc2-app', data };
 };
