@@ -39,8 +39,8 @@ importers:
         specifier: ^0.2.0
         version: 0.2.0
       '@mapcentia/gc2-agent-ui':
-        specifier: ^0.2.3
-        version: 0.2.3(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+        specifier: ^0.2.5
+        version: 0.2.5(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@mapcentia/gc2-sdk':
         specifier: ^0.3.16
         version: 0.3.16
@@ -516,8 +516,8 @@ packages:
   '@mapcentia/gc2-agent-protocol@0.2.0':
     resolution: {integrity: sha512-F/kkNKMpiXo+u8/VeT+c3UqZngeegJao+BaYptqxQ3de4eXoV7vur+5sfD4S1jgnPvOfvss05la1FYZADJBETg==}
 
-  '@mapcentia/gc2-agent-ui@0.2.3':
-    resolution: {integrity: sha512-TVCCIzZaavZqaSoqdwLMcntHwwKN374r2qAJ5f/uNE1LNID/Wp87aNF7YkWkcviWQQtGIXWG0T9s0+hpXmyxpQ==}
+  '@mapcentia/gc2-agent-ui@0.2.5':
+    resolution: {integrity: sha512-l6PPK4XYqVlupx8ty13qLsbydNtgk8o+Fr7kJlPClpUERs+c1bkX3KxoV9uxvVate2hNoOfthNUALQ6hbSe0og==}
     peerDependencies:
       react: '>=18'
       react-dom: '>=18'
@@ -2287,7 +2287,7 @@ snapshots:
 
   '@mapcentia/gc2-agent-protocol@0.2.0': {}
 
-  '@mapcentia/gc2-agent-ui@0.2.3(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)':
+  '@mapcentia/gc2-agent-ui@0.2.5(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)':
     dependencies:
       '@mapcentia/gc2-agent-protocol': 0.2.0
       react: 19.2.7
