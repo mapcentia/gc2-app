@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Checkbox, Drawer, Input, Select, Switch, Typography } from 'antd';
-import { changedValues, readValues, type ExtraDef, type ExtraKey, type ExtraValues } from './metaExtras';
+import { changedValues, invalidKeys, readValues, type ExtraDef, type ExtraKey, type ExtraValues } from './metaExtras';
 
 const { Text } = Typography;
 
@@ -16,12 +16,15 @@ export function MetaExtrasForm({
   onChange,
   ticked,
   onTick,
+  invalid,
 }: {
   defs: ExtraDef<ExtraKey>[];
   values: ExtraValues;
   onChange: (key: string, value: unknown) => void;
   ticked?: Record<string, boolean>;
   onTick?: (key: string, on: boolean) => void;
+  /** The settings whose text cannot be saved as it stands. */
+  invalid?: string[];
 }) {
   const { t } = useTranslation();
   const bulk = !!ticked;
@@ -52,6 +55,16 @@ export function MetaExtrasForm({
                     disabled={disabled}
                     onChange={(v) => onChange(d.key, v)}
                   />
+                ) : d.kind === 'json' ? (
+                  <Input.TextArea
+                    autoSize={{ minRows: 2, maxRows: 12 }}
+                    style={{ fontFamily: 'monospace' }}
+                    spellCheck={false}
+                    status={invalid?.includes(d.key) ? 'error' : undefined}
+                    value={(value as string) ?? ''}
+                    disabled={disabled}
+                    onChange={(e) => onChange(d.key, e.target.value)}
+                  />
                 ) : d.kind === 'textarea' ? (
                   <Input.TextArea
                     autoSize={{ minRows: 2, maxRows: 8 }}
@@ -64,6 +77,7 @@ export function MetaExtrasForm({
                 )}
               </>
             )}
+            {invalid?.includes(d.key) && <Text type="danger" style={{ fontSize: 12 }}>{t('tables.metaInvalidJson')}</Text>}
             <Text type="secondary" style={{ fontSize: 12 }}>{t(`tables.metaHelp.${d.key}`)}</Text>
           </div>
         );
@@ -108,8 +122,9 @@ export function MetaExtrasDrawer({
   }, [open]);
 
   const patch = changedValues(defs, before, values);
+  const invalid = invalidKeys(defs, before, values);
   const save = async () => {
-    if (!patch) return;
+    if (!patch || invalid.length) return;
     setSaving(true);
     try {
       await onSave(patch);
@@ -125,12 +140,12 @@ export function MetaExtrasDrawer({
       onClose={onClose}
       width={500}
       extra={
-        <Button type="primary" onClick={save} loading={saving} disabled={!patch}>
+        <Button type="primary" onClick={save} loading={saving} disabled={!patch || invalid.length > 0}>
           {t('common.save')}
         </Button>
       }
     >
-      <MetaExtrasForm defs={defs} values={values} onChange={(key, v) => setValues((old) => ({ ...old, [key]: v }))} />
+      <MetaExtrasForm defs={defs} values={values} invalid={invalid} onChange={(key, v) => setValues((old) => ({ ...old, [key]: v }))} />
     </Drawer>
   );
 }

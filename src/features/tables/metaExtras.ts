@@ -2,7 +2,8 @@
 // a column row: which they are, and how they are read from and written to
 // patchMetaData. The same definitions drive the single and the bulk forms.
 
-export type ExtraKind = 'switch' | 'text' | 'textarea' | 'tags';
+/** 'json' is a text holding nothing, `*`, a JSON list or a JSON object. */
+export type ExtraKind = 'switch' | 'text' | 'textarea' | 'tags' | 'json';
 
 export interface ExtraDef<K extends string = string> {
   key: K;
@@ -49,6 +50,7 @@ export const COLUMN_EXTRAS = [
   def('link_prefix', 'text'),
   def('link_suffix', 'text'),
   def('template', 'textarea'),
+  def('properties', 'json'),
 ];
 
 export type RelationExtraKey = (typeof RELATION_EXTRAS)[number]['key'];
@@ -62,8 +64,25 @@ export function visibleExtras<D extends ExtraDef>(defs: D[], isOwner: boolean): 
   return isOwner ? defs : defs.filter((d) => !d.ownerOnly);
 }
 
+/** What a 'json' text stands for; `undefined` when it is neither empty, `*`, a JSON list nor a JSON object. */
+function parseJson(text: string): unknown {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  if (trimmed === '*') return '*';
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    return typeof parsed === 'object' && parsed !== null ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** A value as the inputs show it: a boolean, a string, or a list of tags. */
 function shown(kind: ExtraKind, value: unknown): unknown {
+  if (kind === 'json') {
+    if (typeof value === 'string') return value;
+    return value === null || value === undefined ? '' : JSON.stringify(value, null, 2);
+  }
   if (kind === 'switch') return value === true;
   if (kind === 'tags') return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
   return typeof value === 'string' ? value : '';
@@ -72,6 +91,7 @@ function shown(kind: ExtraKind, value: unknown): unknown {
 /** A value as patchMetaData takes it: an empty text or no tags is null. */
 function stored(kind: ExtraKind, value: unknown): unknown {
   const v = shown(kind, value);
+  if (kind === 'json') return parseJson(v as string);
   if (kind === 'switch') return v;
   if (kind === 'tags') return (v as string[]).length ? v : null;
   return (v as string).trim() || null;
@@ -86,11 +106,21 @@ export function readValues(defs: ExtraDef[], meta: Record<string, unknown> | und
 export function changedValues(defs: ExtraDef[], before: ExtraValues, after: ExtraValues): ExtraValues | null {
   const patch: ExtraValues = {};
   for (const d of defs) {
+    // A text that was not touched is not sent, whatever it holds.
+    if (d.kind === 'json' && before[d.key] === after[d.key]) continue;
     const was = stored(d.kind, before[d.key]);
     const is = stored(d.kind, after[d.key]);
+    if (is === undefined) continue;
     if (JSON.stringify(was) !== JSON.stringify(is)) patch[d.key] = is;
   }
   return Object.keys(patch).length ? patch : null;
+}
+
+/** The changed 'json' settings whose text cannot be sent. */
+export function invalidKeys(defs: ExtraDef[], before: ExtraValues, after: ExtraValues): string[] {
+  return defs
+    .filter((d) => d.kind === 'json' && before[d.key] !== after[d.key] && stored(d.kind, after[d.key]) === undefined)
+    .map((d) => d.key);
 }
 
 /** What to send for the settings ticked in a bulk form. */

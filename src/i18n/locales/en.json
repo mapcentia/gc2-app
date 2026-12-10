@@ -202,8 +202,10 @@
       "content": "How clients present the value, for example plain, image or video.",
       "link_prefix": "Text put before the value to make the link.",
       "link_suffix": "Text put after the value to make the link.",
-      "template": "Mustache template used to present the value."
+      "template": "Mustache template used to present the value.",
+      "properties": "Values offered when the column is edited. * for every distinct value in the column, a JSON list ([\"a\",\"b\"]), or a JSON object: {\"Alias\":\"value\"} or a lookup {\"_rel\":\"schema.table\",\"_value\":\"column\",\"_text\":\"column\"}. Empty for none."
     },
+    "metaInvalidJson": "Write *, a JSON list or a JSON object.",
     "newView": "New view",
     "createView": "Create view",
     "viewCreated": "View \"{{name}}\" created",

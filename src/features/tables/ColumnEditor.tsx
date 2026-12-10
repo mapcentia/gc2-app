@@ -8,7 +8,7 @@ import { getAdminClient, getErrorMessage } from '../../baas/adminClient';
 import { confirmDelete } from '../../components/ConfirmDelete';
 import ColumnFormDrawer from './ColumnFormDrawer';
 import { MetaExtrasDrawer, MetaExtrasForm } from './MetaExtrasForm';
-import { COLUMN_EXTRAS, bulkValues, type ExtraValues } from './metaExtras';
+import { COLUMN_EXTRAS, bulkValues, invalidKeys, type ExtraValues } from './metaExtras';
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -143,6 +143,9 @@ export default function ColumnEditor({ schema, table, columns, onRefresh }: Prop
     }
   };
 
+  // Only a ticked setting is sent, so only a ticked one can be in the way of saving.
+  const bulkInvalid = invalidKeys(COLUMN_EXTRAS, {}, bulkExtras).filter((key) => bulkExtrasTicked[key]);
+
   const openBulkModal = () => {
     bulkForm.resetFields();
     setBulkEnabled({});
@@ -154,6 +157,10 @@ export default function ColumnEditor({ schema, table, columns, onRefresh }: Prop
   const saveBulk = async () => {
     const values = bulkForm.getFieldsValue();
     const enabledKeys = Object.entries(bulkEnabled).filter(([, v]) => v).map(([k]) => k);
+    if (bulkInvalid.length) {
+      message.error(t('tables.metaInvalidJson'));
+      return;
+    }
     const extras = bulkValues(COLUMN_EXTRAS, bulkExtrasTicked, bulkExtras);
     if (!enabledKeys.length && !Object.keys(extras).length) {
       message.warning(t('tables.noFieldsSelected'));
@@ -414,6 +421,7 @@ export default function ColumnEditor({ schema, table, columns, onRefresh }: Prop
               children: (
                 <MetaExtrasForm
                   defs={COLUMN_EXTRAS}
+                  invalid={bulkInvalid}
                   values={bulkExtras}
                   onChange={(key, v) => setBulkExtras((old) => ({ ...old, [key]: v }))}
                   ticked={bulkExtrasTicked}

@@ -202,8 +202,10 @@
       "content": "Hvordan klienter viser værdien, fx plain, image eller video.",
       "link_prefix": "Tekst, der sættes foran værdien for at danne linket.",
       "link_suffix": "Tekst, der sættes efter værdien for at danne linket.",
-      "template": "Mustache-template, der bruges til at vise værdien."
+      "template": "Mustache-template, der bruges til at vise værdien.",
+      "properties": "Værdier, der tilbydes, når kolonnen redigeres. * for alle forskellige værdier i kolonnen, en JSON-liste ([\"a\",\"b\"]) eller et JSON-objekt: {\"Alias\":\"værdi\"} eller et opslag {\"_rel\":\"schema.table\",\"_value\":\"column\",\"_text\":\"column\"}. Tom for ingen."
     },
+    "metaInvalidJson": "Skriv *, en JSON-liste eller et JSON-objekt.",
     "newView": "Nyt view",
     "createView": "Opret view",
     "viewCreated": "View \"{{name}}\" oprettet",

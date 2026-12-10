@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { COLUMN_EXTRAS, RELATION_EXTRAS, bulkValues, changedValues, readValues, visibleExtras } from './metaExtras';
+import { COLUMN_EXTRAS, RELATION_EXTRAS, bulkValues, invalidKeys, changedValues, readValues, visibleExtras } from './metaExtras';
 
 const keys = (defs: { key: string }[]) => defs.map((d) => d.key);
 
@@ -11,10 +11,10 @@ test('the relation extras: tags first, then the switches, then the texts', () =>
   ]);
 });
 
-test('the column extras: the switches, then the texts', () => {
+test('the column extras: the switches, then the texts, then properties', () => {
   expect(keys(COLUMN_EXTRAS)).toEqual([
     'mouseover', 'searchable', 'filter', 'not_exportable', 'autocomplete', 'conflict', 'link', 'ignore', 'image',
-    'desc', 'content', 'link_prefix', 'link_suffix', 'template',
+    'desc', 'content', 'link_prefix', 'link_suffix', 'template', 'properties',
   ]);
 });
 
@@ -71,4 +71,66 @@ test('bulkValues: the ticked settings only, with the same empties as null', () =
 
 test('bulkValues: nothing ticked gives an empty patch', () => {
   expect(bulkValues(COLUMN_EXTRAS, {}, { desc: 'x' })).toEqual({});
+});
+
+const props = (value: unknown) => readValues(COLUMN_EXTRAS, { properties: value });
+
+test('properties are shown as text: empty when not set, * as it is, lists and objects as JSON', () => {
+  expect(props(null).properties).toBe('');
+  expect(props(undefined).properties).toBe('');
+  expect(props('*').properties).toBe('*');
+  expect(JSON.parse(props(['a', 'b']).properties as string)).toEqual(['a', 'b']);
+  expect(JSON.parse(props({ Alias: 'value' }).properties as string)).toEqual({ Alias: 'value' });
+});
+
+test('properties are sent as null, "*", a list or an object, and only when the text was changed', () => {
+  const before = props({ Alias: 'value' });
+  expect(changedValues(COLUMN_EXTRAS, before, { ...before })).toBeNull();
+  expect(changedValues(COLUMN_EXTRAS, before, { ...before, desc: 'x' })).toEqual({ desc: 'x' });
+  expect(changedValues(COLUMN_EXTRAS, before, { ...before, properties: '  ' })).toEqual({ properties: null });
+  expect(changedValues(COLUMN_EXTRAS, before, { ...before, properties: ' * ' })).toEqual({ properties: '*' });
+  expect(changedValues(COLUMN_EXTRAS, before, { ...before, properties: '["a","b"]' })).toEqual({ properties: ['a', 'b'] });
+  const lookup = { _rel: 'public.types', _value: 'id', _text: 'name' };
+  expect(changedValues(COLUMN_EXTRAS, props(null), { ...props(null), properties: JSON.stringify(lookup) })).toEqual({ properties: lookup });
+});
+
+test('properties with the same content in another layout are not sent', () => {
+  const before = props({ Alias: 'value' });
+  expect(changedValues(COLUMN_EXTRAS, before, { ...before, properties: '{"Alias":"value"}' })).toBeNull();
+});
+
+test('invalidKeys names properties that are neither empty, *, a JSON list nor a JSON object', () => {
+  const before = props(null);
+  const bad = (text: string) => invalidKeys(COLUMN_EXTRAS, before, { ...before, properties: text });
+  expect(bad('')).toEqual([]);
+  expect(bad('*')).toEqual([]);
+  expect(bad('["a"]')).toEqual([]);
+  expect(bad('{"a":"b"}')).toEqual([]);
+  expect(bad('{a:b}')).toEqual(['properties']);
+  expect(bad('"text"')).toEqual(['properties']);
+  expect(bad('12')).toEqual(['properties']);
+  expect(bad('null')).toEqual(['properties']);
+});
+
+test('a stored value the field cannot write back does not block saving until it is changed', () => {
+  const before = props('odd');
+  expect(invalidKeys(COLUMN_EXTRAS, before, { ...before })).toEqual([]);
+  expect(changedValues(COLUMN_EXTRAS, before, { ...before, searchable: true })).toEqual({ searchable: true });
+});
+
+test('invalid properties are left out of what is sent', () => {
+  const before = props(null);
+  expect(changedValues(COLUMN_EXTRAS, before, { ...before, properties: '{a', searchable: true })).toEqual({ searchable: true });
+});
+
+test('the bulk form sends ticked properties: null when empty, else what the text stands for', () => {
+  expect(bulkValues(COLUMN_EXTRAS, { properties: true }, {})).toEqual({ properties: null });
+  expect(bulkValues(COLUMN_EXTRAS, { properties: true }, { properties: '*' })).toEqual({ properties: '*' });
+  expect(bulkValues(COLUMN_EXTRAS, { properties: true }, { properties: '["a"]' })).toEqual({ properties: ['a'] });
+  expect(bulkValues(COLUMN_EXTRAS, { properties: false }, { properties: '["a"]' })).toEqual({});
+});
+
+test('invalidKeys works from an empty bulk form', () => {
+  expect(invalidKeys(COLUMN_EXTRAS, {}, {})).toEqual([]);
+  expect(invalidKeys(COLUMN_EXTRAS, {}, { properties: '{a' })).toEqual(['properties']);
 });
