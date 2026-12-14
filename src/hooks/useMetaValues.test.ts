@@ -6,8 +6,8 @@ describe('toOptions', () => {
     expect(toOptions(undefined)).toEqual([]);
   });
 
-  it('keeps the order the server gave', () => {
-    expect(toOptions(['b', 'a'])).toEqual([{ value: 'b' }, { value: 'a' }]);
+  it('sorts as a reader would, not by character code', () => {
+    expect(toOptions(['Zoner', 'anlæg', 'Veje'])).toEqual([{ value: 'anlæg' }, { value: 'Veje' }, { value: 'Zoner' }]);
   });
 });
 
@@ -17,14 +17,9 @@ describe('readMetaValues', () => {
     expect(await readMetaValues(async () => values)).toEqual(values);
   });
 
-  it('gives empty lists when the request fails, so the inputs stay free text', async () => {
-    const failing = async () => { throw new Error('404'); };
-    expect(await readMetaValues(failing)).toEqual({ groups: [], tags: [] });
-  });
-
-  it('gives empty lists when the server has no such endpoint in the SDK', async () => {
-    const missing = undefined as unknown as () => Promise<{ groups: string[]; tags: string[] }>;
-    expect(await readMetaValues(() => missing())).toEqual({ groups: [], tags: [] });
+  it('fails when the request fails, so the failure is not kept as an empty answer', async () => {
+    const failing = async () => { throw new Error('503'); };
+    await expect(readMetaValues(failing)).rejects.toThrow('503');
   });
 
   it('gives an empty list for one the answer lacks', async () => {

@@ -10,30 +10,33 @@ export interface ValueOption {
 
 const KEY = ['meta-values'];
 
-/** A list of values as the options of an AutoComplete or a Select. */
+/**
+ * A list of values as the options of an AutoComplete or a Select, sorted as a reader
+ * expects: the server sorts by character code, which puts "Zoner" before "anlæg".
+ */
 export function toOptions(values: string[] | undefined): ValueOption[] {
-  return (values ?? []).map((value) => ({ value }));
+  return [...(values ?? [])]
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+    .map((value) => ({ value }));
 }
 
 /**
- * The groups and tags in use, or empty lists when they cannot be read: they are only
- * suggestions, and a server without the endpoint must leave the inputs as free text.
+ * The groups and tags in use. A failure is passed on, so it is not kept as an answer and
+ * the next mount or focus asks again; the hook gives no suggestions meanwhile.
  */
 export async function readMetaValues(read: () => Promise<MetaValues>): Promise<MetaValues> {
-  try {
-    const values = await read();
-    return {
-      groups: Array.isArray(values?.groups) ? values.groups : [],
-      tags: Array.isArray(values?.tags) ? values.tags : [],
-    };
-  } catch {
-    return { groups: [], tags: [] };
-  }
+  const values = await read();
+  return {
+    groups: Array.isArray(values?.groups) ? values.groups : [],
+    tags: Array.isArray(values?.tags) ? values.tags : [],
+  };
 }
 
 /**
  * The groups and tags already set on relations in any schema of the database, as
  * suggestions for the group and tags inputs. Call `refresh` after saving metadata.
+ * They are only suggestions: if they cannot be read (an older server has no such
+ * endpoint) both lists are empty and the inputs take free text as before.
  */
 export function useMetaValues() {
   const { data } = useQuery({
