@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Table, Button, Space, Drawer, Modal, Form, Input, InputNumber, Select, Checkbox, Collapse, Spin, Alert, Tabs, Typography, Tag } from 'antd';
+import { AutoComplete, Table, Button, Space, Drawer, Modal, Form, Input, InputNumber, Select, Checkbox, Collapse, Spin, Alert, Tabs, Typography, Tag } from 'antd';
 import { message } from '../../utils/message';
 import { PlusOutlined, DeleteOutlined, ArrowLeftOutlined, SaveOutlined, CodeOutlined, EditOutlined, HolderOutlined, LockOutlined, MoreOutlined } from '@ant-design/icons';
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
@@ -10,6 +10,7 @@ import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } 
 import { CSS } from '@dnd-kit/utilities';
 import type { TableInfo } from '@mapcentia/gc2-sdk';
 import { useMetaQuery, invalidateMeta } from '../../hooks/useMetaQuery';
+import { useMetaValues, matchesOption } from '../../hooks/useMetaValues';
 import { useTableSummary, tableSummaryKey, SCHEMAS_KEY } from '../../hooks/useSchemaNames';
 import { getAdminClient, getErrorMessage } from '../../baas/adminClient';
 import BulkPrivilegeModal from './BulkPrivilegeModal';
@@ -124,6 +125,7 @@ function TablesPanel({ schema }: { schema: string }) {
   const { data, isLoading, error } = useTableSummary(schema);
   // Answers only for the database owner on a server that has the view routes; otherwise no "new view".
   const [createViewOpen, setCreateViewOpen] = useState(false);
+  const metaValues = useMetaValues();
   const viewsQuery = useQuery({ queryKey: viewsKey(schema), queryFn: async () => await getViews(schema), retry: false, staleTime: 60_000 });
 
   const tables =
@@ -184,6 +186,7 @@ function TablesPanel({ schema }: { schema: string }) {
         },
       });
       message.success(t('tables.metadataUpdatedFor', { name: tableName }));
+      metaValues.refresh();
       await invalidateMeta(schema);
       setDirtyMeta((prev) => {
         const next = { ...prev };
@@ -288,6 +291,7 @@ function TablesPanel({ schema }: { schema: string }) {
       message.success(t('tables.metadataUpdatedForTables', { count: selectedRows.length }));
       setBulkOpen(false);
       setSelectedRows([]);
+      metaValues.refresh();
       invalidateMeta(schema);
     } catch (e: unknown) {
       message.error(getErrorMessage(e));
@@ -301,6 +305,7 @@ function TablesPanel({ schema }: { schema: string }) {
     try {
       await getAdminClient().provisioning.metadata.patchMetaData({ relations: { [`${schema}.${moreTable}`]: patch } });
       message.success(t('tables.metadataUpdatedFor', { name: moreTable }));
+      metaValues.refresh();
       await invalidateMeta(schema);
       setMoreTable(null);
     } catch (e: unknown) {
@@ -495,9 +500,10 @@ function TablesPanel({ schema }: { schema: string }) {
           },
           { title: t('tables.group'), key: 'group', width: 120,
             render: (_: unknown, record: any) => (
-              <Input size="small" placeholder="—"
+              <AutoComplete size="small" placeholder="—" style={{ width: '100%' }}
+                options={metaValues.groups} filterOption={matchesOption}
                 value={(getMetaValue(record.name, 'group') as string) ?? ''}
-                onChange={(e) => updateDirty(record.name, 'group', e.target.value)}
+                onChange={(v) => updateDirty(record.name, 'group', v ?? '')}
               />
             ),
           },
@@ -589,7 +595,7 @@ function TablesPanel({ schema }: { schema: string }) {
             <Input.TextArea rows={2} placeholder={t('tables.abstract')} disabled={!bulkEnabled.abstract} />
           </Form.Item>
           <Form.Item label={<Checkbox checked={!!bulkEnabled.group} onChange={(e) => setBulkEnabled((p) => ({ ...p, group: e.target.checked }))}>{t('tables.group')}</Checkbox>} name="group">
-            <Input placeholder={t('tables.group')} disabled={!bulkEnabled.group} />
+            <AutoComplete options={metaValues.groups} filterOption={matchesOption} placeholder={t('tables.group')} disabled={!bulkEnabled.group} />
           </Form.Item>
           <Form.Item label={<Checkbox checked={!!bulkEnabled.sort_id} onChange={(e) => setBulkEnabled((p) => ({ ...p, sort_id: e.target.checked }))}>{t('tables.sortId')}</Checkbox>} name="sort_id">
             <InputNumber style={{ width: '100%' }} placeholder={t('tables.sortId')} disabled={!bulkEnabled.sort_id} />
@@ -615,6 +621,7 @@ function TablesPanel({ schema }: { schema: string }) {
                   onChange={(key, v) => setBulkExtras((old) => ({ ...old, [key]: v }))}
                   ticked={bulkExtrasTicked}
                   onTick={(key, on) => setBulkExtrasTicked((old) => ({ ...old, [key]: on }))}
+                  tagOptions={metaValues.tags}
                 />
               ),
             }]}
@@ -639,6 +646,7 @@ function TablesPanel({ schema }: { schema: string }) {
         meta={moreTable ? metaData?.relations?.[`${schema}.${moreTable}`] : undefined}
         onClose={() => setMoreTable(null)}
         onSave={saveMore}
+        tagOptions={metaValues.tags}
       />
       <BulkPrivilegeModal
         open={privOpen}

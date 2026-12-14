@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Checkbox, Drawer, Input, Select, Switch, Typography } from 'antd';
+import type { ValueOption } from '../../hooks/useMetaValues';
 import { changedValues, invalidKeys, readValues, type ExtraDef, type ExtraKey, type ExtraValues } from './metaExtras';
 
 const { Text } = Typography;
@@ -17,6 +18,7 @@ export function MetaExtrasForm({
   ticked,
   onTick,
   invalid,
+  tagOptions,
 }: {
   defs: ExtraDef<ExtraKey>[];
   values: ExtraValues;
@@ -25,6 +27,8 @@ export function MetaExtrasForm({
   onTick?: (key: string, on: boolean) => void;
   /** The settings whose text cannot be saved as it stands. */
   invalid?: string[];
+  /** Tags already in use, offered as suggestions; a new tag can still be typed. */
+  tagOptions?: ValueOption[];
 }) {
   const { t } = useTranslation();
   const bulk = !!ticked;
@@ -50,6 +54,7 @@ export function MetaExtrasForm({
                 {d.kind === 'tags' ? (
                   <Select
                     mode="tags"
+                    options={tagOptions}
                     style={{ width: '100%' }}
                     value={Array.isArray(value) ? (value as string[]) : []}
                     disabled={disabled}
@@ -97,6 +102,7 @@ export function MetaExtrasDrawer({
   meta,
   onClose,
   onSave,
+  tagOptions,
 }: {
   title: string;
   open: boolean;
@@ -105,6 +111,7 @@ export function MetaExtrasDrawer({
   meta: Record<string, unknown> | undefined;
   onClose: () => void;
   onSave: (patch: ExtraValues) => Promise<void>;
+  tagOptions?: ValueOption[];
 }) {
   const { t } = useTranslation();
   const [before, setBefore] = useState<ExtraValues>({});
@@ -145,7 +152,7 @@ export function MetaExtrasDrawer({
         </Button>
       }
     >
-      <MetaExtrasForm defs={defs} values={values} invalid={invalid} onChange={(key, v) => setValues((old) => ({ ...old, [key]: v }))} />
+      <MetaExtrasForm defs={defs} values={values} invalid={invalid} tagOptions={tagOptions} onChange={(key, v) => setValues((old) => ({ ...old, [key]: v }))} />
     </Drawer>
   );
 }
