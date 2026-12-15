@@ -699,7 +699,10 @@
     "groupsTooltip": "Gruppemedlemskaber. Enhver anden bruger kan fungere som gruppe.",
     "noGroups": "Ingen grupper",
     "defaultUser": "Standardbruger",
-    "defaultUserTooltip": "Kun én bruger kan være standard; når du angiver den her, fjernes markeringen fra den nuværende standardbruger."
+    "defaultUserTooltip": "Kun én bruger kan være standard; når du angiver den her, fjernes markeringen fra den nuværende standardbruger.",
+    "properties": "Properties",
+    "propertiesTooltip": "Fri JSON til applikationer, der bygges ovenpå. Lad feltet stå tomt for at rydde.",
+    "propertiesInvalid": "Skal være et ikke-tomt JSON-objekt eller -array"
   },
   "clients": {
     "clientId": "Client ID",

@@ -699,7 +699,10 @@
     "groupsTooltip": "Group memberships. Any other user can act as a group.",
     "noGroups": "No groups",
     "defaultUser": "Default user",
-    "defaultUserTooltip": "Only one user can be the default; setting it here removes the flag from the current default user."
+    "defaultUserTooltip": "Only one user can be the default; setting it here removes the flag from the current default user.",
+    "properties": "Properties",
+    "propertiesTooltip": "Free-form JSON for applications built on top. Leave empty to clear.",
+    "propertiesInvalid": "Must be a non-empty JSON object or array"
   },
   "clients": {
     "clientId": "Client ID",
