@@ -8,6 +8,8 @@ import { getAdminClient, getErrorMessage } from '../../baas/adminClient';
 import { confirmDelete } from '../../components/ConfirmDelete';
 import { useQuery } from '@tanstack/react-query';
 import { queryClient } from '../../data/queryClient';
+import CodeEditor from '../../components/CodeEditor';
+import { propertiesToText, isPropertiesText, propertiesChange } from './userProperties';
 import { optimisticInsert, optimisticDelete, optimisticUpdate, rollback } from '../../data/optimistic';
 
 /** Normalize user_group to a string array (tolerates the legacy JSON-string encoding). */
@@ -61,6 +63,10 @@ export default function UserListPage() {
     // A blank password on edit means "leave unchanged" — omit the property so
     // the API does not try to set it. (Create requires a password via validation.)
     if (!payload.password) delete payload.password;
+    // properties is free-form JSON. Only a changed value is sent: the API leaves an omitted
+    // key untouched, and re-sending would rewrite the stored JSON needlessly.
+    delete payload.properties;
+    Object.assign(payload, propertiesChange(values.properties ?? '', isEdit ? editUser.properties : undefined));
     setSaving(true);
     try {
       // A partial unique index allows only one default user, so demote the current one first.
@@ -70,6 +76,7 @@ export default function UserListPage() {
         );
         if (previous) {
           // password omitted deliberately: sending it (even null/'') makes the API try to set it.
+          // properties omitted deliberately: the API leaves an omitted value unchanged.
           await getAdminClient().provisioning.users.patchUser(previous.name, {
             email: previous.email,
             default_user: false,
@@ -116,7 +123,7 @@ export default function UserListPage() {
       <Space style={{ marginBottom: 16, justifyContent: 'space-between', width: '100%' }}>
         <h2>{t('users.title')}</h2>
         <Space>
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => { setEditUser(null); form.resetFields(); setDrawerOpen(true); }}>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => { setEditUser(null); form.resetFields(); form.setFieldsValue({ properties: '' }); setDrawerOpen(true); }}>
             {t('users.newUser')}
           </Button>
         </Space>
@@ -148,7 +155,7 @@ export default function UserListPage() {
               <Space>
                 <Button size="small" icon={<EditOutlined />} onClick={() => {
                   setEditUser(record);
-                  form.setFieldsValue({ ...record, user_group: toGroups(record.user_group) });
+                  form.setFieldsValue({ ...record, user_group: toGroups(record.user_group), properties: propertiesToText(record.properties) });
                   setDrawerOpen(true);
                 }} />
                 <Button size="small" danger icon={<DeleteOutlined />} onClick={() => handleDelete(record.name)} />
@@ -176,6 +183,15 @@ export default function UserListPage() {
           <Form.Item name="default_user" label={t('users.defaultUser')} valuePropName="checked"
             tooltip={t('users.defaultUserTooltip')}>
             <Switch />
+          </Form.Item>
+          <Form.Item name="properties" label={t('users.properties')} tooltip={t('users.propertiesTooltip')}
+            initialValue=""
+            rules={[{
+              validator: (_, v) => isPropertiesText(v ?? '')
+                ? Promise.resolve()
+                : Promise.reject(new Error(t('users.propertiesInvalid'))),
+            }]}>
+            <CodeEditor value="" language="json" height="220px" />
           </Form.Item>
         </Form>
       </Drawer>
