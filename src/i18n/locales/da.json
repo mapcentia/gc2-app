@@ -143,6 +143,7 @@
     "tableDeleted": "Table \"{{name}}\" slettet",
     "tableRenamed": "Table omdøbt til \"{{name}}\"",
     "tableOrderUpdated": "Rækkefølgen af tables opdateret",
+    "metadataLoadFailed": "Metadata for dette schema kunne ikke hentes, så titler, grupper og andre indstillinger vises ikke.",
     "editPrivileges": "Rediger rettigheder ({{count}})",
     "newTable": "Ny table",
     "searchTables": "Søg tables...",

@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { memo, useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useNavigate } from 'react-router-dom';
 import { AutoComplete, Table, Button, Space, Drawer, Modal, Form, Input, InputNumber, Select, Checkbox, Collapse, Spin, Alert, Tabs, Typography, Tag } from 'antd';
@@ -87,6 +87,112 @@ function DragHandle({ rowKey }: { rowKey: string }) {
   );
 }
 
+// ──── Row cells ────
+//
+// With many tables, rendering the whole list on every keystroke is slow. So the unsaved
+// edits are kept in a store outside the list: a cell reads its own value from it, and
+// typing renders that cell (and the row's save button) only. The cells are memoized and
+// their callbacks keep one identity, so they also sit out the list's other renders.
+
+/** A callback that keeps one identity but always runs the latest `fn`. */
+function useStableCallback<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
+  const ref = useRef(fn);
+  ref.current = fn;
+  return useCallback((...args: A) => ref.current(...args), []);
+}
+
+type DirtyMeta = Record<string, Partial<TableMeta>>;
+
+/** The unsaved edits of the list, by table name. */
+function createDirtyStore() {
+  let state: DirtyMeta = {};
+  const listeners = new Set<() => void>();
+  const set = (next: DirtyMeta) => { state = next; listeners.forEach((l) => l()); };
+  return {
+    get: () => state,
+    update: (tableName: string, key: keyof TableMeta, value: unknown) =>
+      set({ ...state, [tableName]: { ...state[tableName], [key]: value } }),
+    clear: (tableName: string) => {
+      const next = { ...state };
+      delete next[tableName];
+      set(next);
+    },
+    subscribe: (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; },
+  };
+}
+
+type DirtyStore = ReturnType<typeof createDirtyStore>;
+
+/** The unsaved value of one field if there is one, else the saved value. */
+function useFieldValue<K extends keyof TableMeta>(store: DirtyStore, name: string, field: K, saved: TableMeta[K]): TableMeta[K] {
+  const dirty = useSyncExternalStore(store.subscribe, () => store.get()[name]?.[field]);
+  return dirty !== undefined ? (dirty as TableMeta[K]) : saved;
+}
+
+const TextCell = memo(function TextCell({ store, name, field, saved }: {
+  store: DirtyStore; name: string; field: 'title' | 'abstract'; saved: string;
+}) {
+  const value = useFieldValue(store, name, field, saved);
+  return <Input size="small" placeholder="—" value={value ?? ''} onChange={(e) => store.update(name, field, e.target.value)} />;
+});
+
+const GroupCell = memo(function GroupCell({ store, name, saved, options }: {
+  store: DirtyStore; name: string; saved: string; options: { value: string }[];
+}) {
+  const value = useFieldValue(store, name, 'group', saved);
+  return (
+    <AutoComplete size="small" placeholder="—" style={{ width: '100%' }}
+      options={options} filterOption={matchesOption}
+      value={value ?? ''}
+      onChange={(v) => store.update(name, 'group', v ?? '')}
+    />
+  );
+});
+
+const SortIdCell = memo(function SortIdCell({ store, name, saved }: {
+  store: DirtyStore; name: string; saved: number | null;
+}) {
+  const value = useFieldValue(store, name, 'sort_id', saved);
+  return (
+    <InputNumber size="small" placeholder="—" value={value}
+      onChange={(v) => store.update(name, 'sort_id', v)} style={{ width: '100%' }}
+    />
+  );
+});
+
+const AuthenticationCell = memo(function AuthenticationCell({ store, name, saved }: {
+  store: DirtyStore; name: string; saved: string;
+}) {
+  const value = useFieldValue(store, name, 'authentication', saved);
+  return (
+    <Select size="small" style={{ width: '100%' }} value={value || undefined}
+      onChange={(v) => store.update(name, 'authentication', v)} options={AUTHENTICATION_OPTIONS}
+    />
+  );
+});
+
+const PropertiesCell = memo(function PropertiesCell({ name, onOpen }: { name: string; onOpen: (name: string) => void }) {
+  const { t } = useTranslation();
+  return <Button size="small" icon={<CodeOutlined />} onClick={() => onOpen(name)}>{t('common.edit')}</Button>;
+});
+
+const ActionsCell = memo(function ActionsCell({ store, name, showMore, saving, onMore, onSave, onRename, onDelete }: {
+  store: DirtyStore; name: string; showMore: boolean; saving: boolean;
+  onMore: (name: string) => void; onSave: (name: string) => void;
+  onRename: (name: string) => void; onDelete: (name: string) => void;
+}) {
+  const { t } = useTranslation();
+  const dirty = useSyncExternalStore(store.subscribe, () => !!store.get()[name]);
+  return (
+    <Space>
+      {showMore && <Button size="small" icon={<MoreOutlined />} onClick={() => onMore(name)}>{t('tables.more')}</Button>}
+      {dirty && <Button size="small" type="primary" icon={<SaveOutlined />} loading={saving} onClick={() => onSave(name)} />}
+      <Button size="small" icon={<EditOutlined />} onClick={() => onRename(name)} />
+      <Button size="small" danger icon={<DeleteOutlined />} onClick={() => onDelete(name)} />
+    </Space>
+  );
+});
+
 // ──── Tables ────
 
 function TablesPanel({ schema }: { schema: string }) {
@@ -96,7 +202,7 @@ function TablesPanel({ schema }: { schema: string }) {
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState('');
   const [form] = Form.useForm();
-  const [dirtyMeta, setDirtyMeta] = useState<Record<string, Partial<TableMeta>>>({});
+  const [dirtyStore] = useState(createDirtyStore);
   const [savingMeta, setSavingMeta] = useState<string | null>(null);
   const [propsModal, setPropsModal] = useState<string | null>(null);
   const [propsForm] = Form.useForm();
@@ -128,14 +234,15 @@ function TablesPanel({ schema }: { schema: string }) {
   const metaValues = useMetaValues();
   const viewsQuery = useQuery({ queryKey: viewsKey(schema), queryFn: async () => await getViews(schema), retry: false, staleTime: 60_000 });
 
-  const tables =
+  // Memoized: everything below is derived from it, and would otherwise be rebuilt on every render.
+  const tables = useMemo(() =>
     data?.map((t) => ({
       name: t.name,
       columnCount: t._column_count,
       relationType: t._type as RelationType,
-    })) ?? [];
+    })) ?? [], [data]);
 
-  const { data: metaData, isLoading: metaLoading } = useMetaQuery(schema, tables.length > 0);
+  const { data: metaData, isLoading: metaLoading, error: metaError } = useMetaQuery(schema, tables.length > 0);
 
   const { tablesMeta, tablesProps } = useMemo(() => {
     const rels = metaData?.relations ?? {};
@@ -158,16 +265,9 @@ function TablesPanel({ schema }: { schema: string }) {
   // An older server has none of the newer settings: no authentication in the row and no "More".
   const extrasSupported = Object.values(metaData?.relations ?? {}).some((m: any) => 'authentication' in m);
 
-  const updateDirty = (tableName: string, key: keyof TableMeta, value: any) => {
-    setDirtyMeta((prev) => ({
-      ...prev,
-      [tableName]: { ...prev[tableName], [key]: value },
-    }));
-  };
-
   const saveMeta = async (tableName: string) => {
     const current = tablesMeta[tableName] ?? { title: '', abstract: '', group: '', sort_id: null, authentication: '' };
-    const changes = dirtyMeta[tableName];
+    const changes = dirtyStore.get()[tableName];
     if (!changes) return;
 
     const merged = { ...current, ...changes };
@@ -188,11 +288,7 @@ function TablesPanel({ schema }: { schema: string }) {
       message.success(t('tables.metadataUpdatedFor', { name: tableName }));
       metaValues.refresh();
       await invalidateMeta(schema);
-      setDirtyMeta((prev) => {
-        const next = { ...prev };
-        delete next[tableName];
-        return next;
-      });
+      dirtyStore.clear(tableName);
     } catch (e: unknown) {
       message.error(getErrorMessage(e));
     } finally {
@@ -313,11 +409,6 @@ function TablesPanel({ schema }: { schema: string }) {
     }
   };
 
-  const getMetaValue = (tableName: string, key: keyof TableMeta) => {
-    if (dirtyMeta[tableName] && key in dirtyMeta[tableName]) return dirtyMeta[tableName][key];
-    return tablesMeta[tableName]?.[key] ?? (key === 'sort_id' ? null : '');
-  };
-
   const handleCreate = async () => {
     const values = await form.validateFields();
     setSaving(true);
@@ -395,9 +486,19 @@ function TablesPanel({ schema }: { schema: string }) {
     return localOrder.map((name) => byName.get(name)).filter(Boolean) as typeof sortedByMeta;
   }, [sortedByMeta, localOrder]);
 
+  // A new array here would re-render every sortable row.
+  const sortableItems = useMemo(() => sortedTables.map((r) => r.name), [sortedTables]);
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
   );
+
+  // One identity each, so the memoized cells are not rendered again when another row changes.
+  const openTable = useStableCallback((name: string) => navigate(`/schemas/${schema}/tables/${name}`));
+  const onOpenProps = useStableCallback(openPropsModal);
+  const onSaveMeta = useStableCallback(saveMeta);
+  const onDelete = useStableCallback(handleDelete);
+  const onRename = useStableCallback((name: string) => { setRenameTable(name); renameForm.setFieldsValue({ name }); });
 
   const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
@@ -434,6 +535,10 @@ function TablesPanel({ schema }: { schema: string }) {
 
   return (
     <div>
+      {metaError && (
+        <Alert type="warning" showIcon style={{ marginBottom: 12 }}
+          message={t('tables.metadataLoadFailed')} description={getErrorMessage(metaError)} />
+      )}
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
       <Input.Search placeholder={t('tables.searchTables')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ flex: '1 1 200px', maxWidth: 300 }} />
       <Space wrap style={{ marginLeft: 'auto', justifyContent: 'flex-end' }}>
@@ -454,7 +559,7 @@ function TablesPanel({ schema }: { schema: string }) {
       </Space>
       </div>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-        <SortableContext items={sortedTables.map((r) => r.name)} strategy={verticalListSortingStrategy}>
+        <SortableContext items={sortableItems} strategy={verticalListSortingStrategy}>
       <Table
         dataSource={sortedTables}
         rowKey="name"
@@ -471,7 +576,7 @@ function TablesPanel({ schema }: { schema: string }) {
           },
           { title: t('common.name'), dataIndex: 'name', key: 'name', width: 160,
             sorter: (a, b) => a.name.localeCompare(b.name),
-            render: (name: string) => <a onClick={() => navigate(`/schemas/${schema}/tables/${name}`)}>{name}</a>,
+            render: (name: string) => <a onClick={() => openTable(name)}>{name}</a>,
           },
           { title: t('common.type'), dataIndex: 'relationType', key: 'relationType', width: 110,
             sorter: (a, b) => a.relationType.localeCompare(b.relationType),
@@ -486,74 +591,38 @@ function TablesPanel({ schema }: { schema: string }) {
           },
           { title: t('tables.title'), key: 'title', width: 150,
             render: (_: unknown, record: any) => (
-              <Input size="small" placeholder="—"
-                value={(getMetaValue(record.name, 'title') as string) ?? ''}
-                onChange={(e) => updateDirty(record.name, 'title', e.target.value)}
-              />
+              <TextCell store={dirtyStore} name={record.name} field="title" saved={tablesMeta[record.name]?.title ?? ''} />
             ),
           },
           { title: t('tables.abstract'), key: 'abstract', width: 180,
             render: (_: unknown, record: any) => (
-              <Input size="small" placeholder="—"
-                value={(getMetaValue(record.name, 'abstract') as string) ?? ''}
-                onChange={(e) => updateDirty(record.name, 'abstract', e.target.value)}
-              />
+              <TextCell store={dirtyStore} name={record.name} field="abstract" saved={tablesMeta[record.name]?.abstract ?? ''} />
             ),
           },
           { title: t('tables.group'), key: 'group', width: 120,
             render: (_: unknown, record: any) => (
-              <AutoComplete size="small" placeholder="—" style={{ width: '100%' }}
-                options={metaValues.groups} filterOption={matchesOption}
-                value={(getMetaValue(record.name, 'group') as string) ?? ''}
-                onChange={(v) => updateDirty(record.name, 'group', v ?? '')}
-              />
+              <GroupCell store={dirtyStore} name={record.name} options={metaValues.groups} saved={tablesMeta[record.name]?.group ?? ''} />
             ),
           },
           { title: t('tables.sortId'), key: 'sort_id', width: 80,
             render: (_: unknown, record: any) => (
-              <InputNumber size="small" placeholder="—"
-                value={getMetaValue(record.name, 'sort_id') as number | null}
-                onChange={(v) => updateDirty(record.name, 'sort_id', v)}
-                style={{ width: '100%' }}
-              />
+              <SortIdCell store={dirtyStore} name={record.name} saved={tablesMeta[record.name]?.sort_id ?? null} />
             ),
           },
           // i18n-ignore
           ...(extrasSupported ? [{ title: 'Authentication', key: 'authentication', width: 130,
             render: (_: unknown, record: any) => (
-              <Select
-                size="small"
-                style={{ width: '100%' }}
-                value={(getMetaValue(record.name, 'authentication') as string) || undefined}
-                onChange={(v) => updateDirty(record.name, 'authentication', v)}
-                options={AUTHENTICATION_OPTIONS}
-              />
+              <AuthenticationCell store={dirtyStore} name={record.name} saved={tablesMeta[record.name]?.authentication ?? ''} />
             ),
           }] : []),
           { title: t('tables.properties'), key: 'properties', width: 90, align: 'center' as const,
-            render: (_: unknown, record: any) => (
-              <Button size="small" icon={<CodeOutlined />} onClick={() => openPropsModal(record.name)}>
-                {t('common.edit')}
-              </Button>
-            ),
+            render: (_: unknown, record: any) => <PropertiesCell name={record.name} onOpen={onOpenProps} />,
           },
           { title: t('common.actions'), key: 'actions', width: 220,
             render: (_: unknown, record: any) => (
-              <Space>
-                {extrasSupported && (
-                  <Button size="small" icon={<MoreOutlined />} onClick={() => setMoreTable(record.name)}>
-                    {t('tables.more')}
-                  </Button>
-                )}
-                {dirtyMeta[record.name] && (
-                  <Button size="small" type="primary" icon={<SaveOutlined />}
-                    loading={savingMeta === record.name}
-                    onClick={() => saveMeta(record.name)}
-                  />
-                )}
-                <Button size="small" icon={<EditOutlined />} onClick={() => { setRenameTable(record.name); renameForm.setFieldsValue({ name: record.name }); }} />
-                <Button size="small" danger icon={<DeleteOutlined />} onClick={() => handleDelete(record.name)} />
-              </Space>
+              <ActionsCell store={dirtyStore} name={record.name} showMore={extrasSupported}
+                saving={savingMeta === record.name}
+                onMore={setMoreTable} onSave={onSaveMeta} onRename={onRename} onDelete={onDelete} />
             ),
           },
         ]}
