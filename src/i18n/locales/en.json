@@ -143,6 +143,7 @@
     "tableDeleted": "Table \"{{name}}\" deleted",
     "tableRenamed": "Table renamed to \"{{name}}\"",
     "tableOrderUpdated": "Table order updated",
+    "metadataLoadFailed": "The metadata of this schema could not be loaded, so titles, groups and other settings are not shown.",
     "editPrivileges": "Edit Privileges ({{count}})",
     "newTable": "New Table",
     "searchTables": "Search tables...",
