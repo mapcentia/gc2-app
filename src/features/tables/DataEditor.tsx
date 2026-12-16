@@ -340,7 +340,7 @@ export default function DataEditor({ schema, table, columns, constraints }: Prop
       {error && <Alert type="error" message={error} showIcon closable style={{ marginBottom: 12 }} />}
       <Space style={{ marginBottom: 12 }}>
         {hasPk && (
-          <Button icon={<PlusOutlined />} onClick={() => setDrawerOpen(true)} disabled={editingKey !== ''}>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setDrawerOpen(true)} disabled={editingKey !== ''}>
             {t('tables.addRow')}
           </Button>
         )}

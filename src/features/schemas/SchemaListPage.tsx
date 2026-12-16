@@ -84,14 +84,14 @@ export default function SchemaListPage() {
 
   return (
     <div>
-      <Space style={{ marginBottom: 16, justifyContent: 'space-between', width: '100%' }}>
-        {/* i18n-ignore */}
-        <h2>Schemas</h2>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
+      {/* i18n-ignore */}
+      <h2>Schemas</h2>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+        <Input.Search placeholder={t('schemas.search')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ flex: '1 1 200px', maxWidth: 300 }} />
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)} style={{ marginLeft: 'auto' }}>
           {t('schemas.newSchema')}
         </Button>
-      </Space>
-      <Input.Search placeholder={t('schemas.search')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ marginBottom: 12, maxWidth: 300 }} />
+      </div>
       <Table
         dataSource={tableData.filter((r) => !search || r.name.toLowerCase().includes(search.toLowerCase()))}
         rowKey="name"

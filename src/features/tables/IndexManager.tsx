@@ -50,10 +50,12 @@ export default function IndexManager({ schema, table, indices, columns, onRefres
 
   return (
     <div>
-      <Button icon={<PlusOutlined />} onClick={() => setDrawerOpen(true)} style={{ marginBottom: 12 }}>
-        {t('tables.createIndex')}
-      </Button>
-      <Input.Search placeholder={t('tables.searchIndexes')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ marginBottom: 12, maxWidth: 300 }} />
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+        <Input.Search placeholder={t('tables.searchIndexes')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ flex: '1 1 200px', maxWidth: 300 }} />
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => setDrawerOpen(true)} style={{ marginLeft: 'auto' }}>
+          {t('tables.createIndex')}
+        </Button>
+      </div>
       <Table
         dataSource={indices.filter((r: any) => !search || [r.name, r.method].some((v: string) => (v ?? '').toLowerCase().includes(search.toLowerCase())))}
         rowKey="name"

@@ -50,10 +50,12 @@ export default function ConstraintManager({ schema, table, constraints, columns,
 
   return (
     <div>
-      <Button icon={<PlusOutlined />} onClick={() => setDrawerOpen(true)} style={{ marginBottom: 12 }}>
-        {t('tables.addConstraint')}
-      </Button>
-      <Input.Search placeholder={t('tables.searchConstraints')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ marginBottom: 12, maxWidth: 300 }} />
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+        <Input.Search placeholder={t('tables.searchConstraints')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ flex: '1 1 200px', maxWidth: 300 }} />
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => setDrawerOpen(true)} style={{ marginLeft: 'auto' }}>
+          {t('tables.addConstraint')}
+        </Button>
+      </div>
       <Table
         dataSource={constraints.filter((r: any) => !search || [r.name, r.constraint].some((v: string) => (v ?? '').toLowerCase().includes(search.toLowerCase())))}
         rowKey="name"

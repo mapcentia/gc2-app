@@ -52,14 +52,14 @@ export default function FunctionListPage() {
 
   return (
     <div>
-      <Space style={{ marginBottom: 16, justifyContent: 'space-between', width: '100%' }}>
-        <h2>{/* i18n-ignore */}Functions</h2>
-        <Space>
+      <h2>{/* i18n-ignore */}Functions</h2>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+        <Input.Search placeholder={t('functions.search')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ flex: '1 1 200px', maxWidth: 300 }} />
+        <Space wrap style={{ marginLeft: 'auto', justifyContent: 'flex-end' }}>
           <Button icon={<CodeOutlined />} onClick={() => setTypesOpen(true)}>{t('rpc.typeScriptTypes')}</Button>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/functions/new')}>{t('functions.newFunction')}</Button>
         </Space>
-      </Space>
-      <Input.Search placeholder={t('functions.search')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ marginBottom: 12, maxWidth: 300 }} />
+      </div>
       <Table
         dataSource={functions.filter((r) => !search || (r.name ?? '').toLowerCase().includes(search.toLowerCase()))}
         rowKey="name"

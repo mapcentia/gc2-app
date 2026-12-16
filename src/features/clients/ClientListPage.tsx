@@ -208,16 +208,16 @@ export default function ClientListPage() {
 
   return (
     <div>
-      <Space style={{ marginBottom: 16, justifyContent: 'space-between', width: '100%' }}>
-        {/* i18n-ignore */}
-        <h2>OAuth Clients</h2>
-        <Space>
+      {/* i18n-ignore */}
+      <h2>OAuth Clients</h2>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+        <Input.Search placeholder={t('clients.search')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ flex: '1 1 200px', maxWidth: 300 }} />
+        <Space wrap style={{ marginLeft: 'auto', justifyContent: 'flex-end' }}>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => { setEditClient(null); form.resetFields(); setDrawerOpen(true); }}>
             {t('clients.newClient')}
           </Button>
         </Space>
-      </Space>
-      <Input.Search placeholder={t('clients.search')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ marginBottom: 12, maxWidth: 300 }} />
+      </div>
       <Table dataSource={(clients as any[]).filter((r) => !search || [r.id, r.name].some((v) => (v ?? '').toLowerCase().includes(search.toLowerCase())))} rowKey="id" size="small" pagination={false} columns={clientColumns(handleEdit, handleDelete)} />
       <Drawer title={editClient ? t('clients.editTitle') : t('clients.createTitle')} open={drawerOpen}
         onClose={() => { setDrawerOpen(false); setEditClient(null); }} width={520}

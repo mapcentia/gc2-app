@@ -276,8 +276,10 @@ export default function ColumnEditor({ schema, table, columns, onRefresh }: Prop
 
   return (
     <div>
-      <Space style={{ marginBottom: 12 }}>
-        <Button icon={<PlusOutlined />} onClick={() => { setEditCol(null); setDrawerOpen(true); }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+      <Input.Search placeholder={t('tables.searchColumns')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ flex: '1 1 200px', maxWidth: 300 }} />
+      <Space wrap style={{ marginLeft: 'auto', justifyContent: 'flex-end' }}>
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => { setEditCol(null); setDrawerOpen(true); }}>
           {t('tables.addColumn')}
         </Button>
         {selectedRows.length > 0 && (
@@ -286,7 +288,7 @@ export default function ColumnEditor({ schema, table, columns, onRefresh }: Prop
           </Button>
         )}
       </Space>
-      <Input.Search placeholder={t('tables.searchColumns')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ marginBottom: 12, maxWidth: 300 }} />
+      </div>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         <SortableContext items={dataSource.map((r: any) => r.name)} strategy={verticalListSortingStrategy}>
           <Table

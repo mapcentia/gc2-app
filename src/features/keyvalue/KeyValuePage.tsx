@@ -114,19 +114,19 @@ export default function KeyValuePage() {
 
   return (
     <div>
-      <Space style={{ marginBottom: 16, justifyContent: 'space-between', width: '100%' }}>
-        {/* i18n-ignore */}
-        <h2>Key/Value</h2>
-        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+      {/* i18n-ignore */}
+      <h2>Key/Value</h2>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+        <Input.Search
+          placeholder={t('keyvalue.search')}
+          allowClear
+          onChange={(e) => setSearch(e.target.value)}
+          style={{ flex: '1 1 200px', maxWidth: 300 }}
+        />
+        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate} style={{ marginLeft: 'auto' }}>
           {t('keyvalue.newKey')}
         </Button>
-      </Space>
-      <Input.Search
-        placeholder={t('keyvalue.search')}
-        allowClear
-        onChange={(e) => setSearch(e.target.value)}
-        style={{ marginBottom: 12, maxWidth: 300 }}
-      />
+      </div>
       <Table
         dataSource={entries.filter(
           (r) => !search || [r.key, r.owner ?? ''].some((v) => v.toLowerCase().includes(search.toLowerCase())),

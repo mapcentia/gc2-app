@@ -434,7 +434,9 @@ function TablesPanel({ schema }: { schema: string }) {
 
   return (
     <div>
-      <Space style={{ marginBottom: 16, justifyContent: 'flex-end', width: '100%' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+      <Input.Search placeholder={t('tables.searchTables')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ flex: '1 1 200px', maxWidth: 300 }} />
+      <Space wrap style={{ marginLeft: 'auto', justifyContent: 'flex-end' }}>
         {selectedRows.length > 0 && (
           <Button icon={<EditOutlined />} onClick={openBulkModal}>
             {t('tables.editMetadata', { count: selectedRows.length })}
@@ -450,7 +452,7 @@ function TablesPanel({ schema }: { schema: string }) {
         )}
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>{t('tables.newTable')}</Button>
       </Space>
-      <Input.Search placeholder={t('tables.searchTables')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ marginBottom: 12, maxWidth: 300 }} />
+      </div>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         <SortableContext items={sortedTables.map((r) => r.name)} strategy={verticalListSortingStrategy}>
       <Table
@@ -745,10 +747,12 @@ function SequencesPanel({ schema }: { schema: string }) {
 
   return (
     <div>
-      <Space style={{ marginBottom: 16, justifyContent: 'flex-end', width: '100%' }}>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>{t('tables.newSequence')}</Button>
-      </Space>
-      <Input.Search placeholder={t('tables.searchSequences')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ marginBottom: 12, maxWidth: 300 }} />
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+        <Input.Search placeholder={t('tables.searchSequences')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ flex: '1 1 200px', maxWidth: 300 }} />
+        <Space wrap style={{ marginLeft: 'auto', justifyContent: 'flex-end' }}>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>{t('tables.newSequence')}</Button>
+        </Space>
+      </div>
       <Table
         dataSource={(sequences as any[]).filter((r) => !search || (r.name ?? '').toLowerCase().includes(search.toLowerCase()))}
         rowKey="name"
