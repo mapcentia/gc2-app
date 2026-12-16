@@ -68,7 +68,7 @@ export default function SequenceListPage() {
     <div>
       {/* i18n-ignore */}
       <h2>Sequences</h2>
-      <Space style={{ marginBottom: 16 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
         <Select
           placeholder={t('sequences.selectSchema')}
           value={schema || undefined}
@@ -77,15 +77,15 @@ export default function SequenceListPage() {
           style={{ width: 200 }}
           loading={schemasLoading}
         />
+        <Input.Search placeholder={t('sequences.search')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ flex: '1 1 200px', maxWidth: 300 }} />
         {schema && (
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)} style={{ marginLeft: 'auto' }}>
             {t('sequences.newSequence')}
           </Button>
         )}
-      </Space>
+      </div>
       {isLoading && schema ? <Spin /> : error ? <Alert type="error" message={String(error)} /> : (
         <>
-        <Input.Search placeholder={t('sequences.search')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ marginBottom: 12, maxWidth: 300 }} />
         <Table
           dataSource={(sequences as any[]).filter((r) => !search || (r.name ?? '').toLowerCase().includes(search.toLowerCase()))}
           rowKey="name"

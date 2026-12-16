@@ -169,16 +169,16 @@ export default function RuleListPage() {
 
   return (
     <div>
-      <Space style={{ marginBottom: 16, justifyContent: 'space-between', width: '100%' }}>
-        {/* i18n-ignore */}
-        <h2>Access Rules</h2>
-        <Space>
+      {/* i18n-ignore */}
+      <h2>Access Rules</h2>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+        <Input.Search placeholder={t('rules.search')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ flex: '1 1 200px', maxWidth: 300 }} />
+        <Space wrap style={{ marginLeft: 'auto', justifyContent: 'flex-end' }}>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => { setEditRule(null); form.resetFields(); setDrawerOpen(true); }}>
             {t('rules.newRule')}
           </Button>
         </Space>
-      </Space>
-      <Input.Search placeholder={t('rules.search')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ marginBottom: 12, maxWidth: 300 }} />
+      </div>
       <Table dataSource={(rules as any[]).filter((r) => !search || [r.access, r.service, r.schema, r.table, r.username].some((v) => (v ?? '').toLowerCase().includes(search.toLowerCase())))} rowKey="id" size="small" pagination={false} columns={ruleColumns(handleEdit, handleDelete)} />
       <Drawer title={editRule ? t('rules.editTitle') : t('rules.createTitle')} open={drawerOpen}
         onClose={() => { setDrawerOpen(false); setEditRule(null); }} width={520}
