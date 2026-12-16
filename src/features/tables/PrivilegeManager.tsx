@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Table, Segmented, Spin, Space } from 'antd';
+import { Table, Button, Segmented, Spin, Space } from 'antd';
 import { message } from '../../utils/message';
 import { EditOutlined } from '@ant-design/icons';
 import { getAdminClient, getErrorMessage } from '../../baas/adminClient';
@@ -80,12 +80,12 @@ export default function PrivilegeManager({ schema, table }: Props) {
       {selectedRows.length > 0 && (
         <Space style={{ marginBottom: 12 }}>
           <span>{t('tables.setUsersTo', { count: selectedRows.length })}</span>
-          <Segmented
-            size="small"
-            options={['none', 'read', 'write']}
-            disabled={bulkSaving}
-            onChange={(v) => handleBulkChange(v as string)}
-          />
+          {/* Buttons, not a Segmented: this is an action, so no level may look preselected */}
+          <Space.Compact size="small">
+            {['none', 'read', 'write'].map((level) => (
+              <Button key={level} disabled={bulkSaving} onClick={() => handleBulkChange(level)}>{level}</Button>
+            ))}
+          </Space.Compact>
         </Space>
       )}
       <Table
