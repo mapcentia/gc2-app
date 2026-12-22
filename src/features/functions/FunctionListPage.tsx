@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Table, Button, Space, Input, Spin, Alert, Tag } from 'antd';
+import { Table, Button, Space, Input, Spin, Alert, Tabs, Tag } from 'antd';
 import { message } from '../../utils/message';
-import { PlusOutlined, DeleteOutlined, PlayCircleOutlined, CodeOutlined } from '@ant-design/icons';
+import { PlusOutlined, DeleteOutlined, PlayCircleOutlined, CodeOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { queryClient } from '../../data/queryClient';
@@ -11,6 +11,7 @@ import { confirmDelete } from '../../components/ConfirmDelete';
 import type { FunctionInfo, FunctionTriggers } from '@mapcentia/gc2-sdk';
 import FunctionInvokeDrawer from './FunctionInvokeDrawer';
 import FunctionTypesDrawer from './FunctionTypesDrawer';
+import InvocationsPanel, { useInvocationList } from './InvocationsPanel';
 
 function triggerTags(t: FunctionTriggers | null | undefined) {
   if (!t) return null;
@@ -34,6 +35,12 @@ export default function FunctionListPage() {
   });
 
   const functions = Array.isArray(data) ? data : [];
+  const invocations = useInvocationList();
+
+  const refreshAll = () => {
+    queryClient.invalidateQueries({ queryKey: ['functions'] });
+    queryClient.invalidateQueries({ queryKey: ['function-invocations'] });
+  };
 
   const handleDelete = (name: string) => {
     confirmDelete(name, async () => {
@@ -53,43 +60,67 @@ export default function FunctionListPage() {
   return (
     <div>
       <h2>{/* i18n-ignore */}Functions</h2>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-        <Input.Search placeholder={t('functions.search')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ flex: '1 1 200px', maxWidth: 300 }} />
-        <Space wrap style={{ marginLeft: 'auto', justifyContent: 'flex-end' }}>
-          <Button icon={<CodeOutlined />} onClick={() => setTypesOpen(true)}>{t('rpc.typeScriptTypes')}</Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/functions/new')}>{t('functions.newFunction')}</Button>
-        </Space>
-      </div>
-      <Table
-        dataSource={functions.filter((r) => !search || (r.name ?? '').toLowerCase().includes(search.toLowerCase()))}
-        rowKey="name"
-        size="small"
-        pagination={false}
-        columns={[
-          { title: t('common.name'), dataIndex: 'name', key: 'name',
-            sorter: (a: FunctionInfo, b: FunctionInfo) => (a.name ?? '').localeCompare(b.name ?? ''),
-            render: (n: string) => <a onClick={() => navigate(`/functions/${n}`)}>{n}</a>,
+      <Tabs
+        defaultActiveKey="functions"
+        tabBarExtraContent={
+          <Button size="small" icon={<ReloadOutlined />} onClick={refreshAll}>{t('common.refresh')}</Button>
+        }
+        items={[
+          { key: 'functions',
+            label: t('functions.functionsTab', { count: functions.length }),
+            children: (
+              <>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                  <Input.Search placeholder={t('functions.search')} allowClear onChange={(e) => setSearch(e.target.value)} style={{ flex: '1 1 200px', maxWidth: 300 }} />
+                  <Space wrap style={{ marginLeft: 'auto', justifyContent: 'flex-end' }}>
+                    <Button icon={<CodeOutlined />} onClick={() => setTypesOpen(true)}>{t('rpc.typeScriptTypes')}</Button>
+                    <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/functions/new')}>{t('functions.newFunction')}</Button>
+                  </Space>
+                </div>
+                <Table
+                  dataSource={functions.filter((r) => !search || (r.name ?? '').toLowerCase().includes(search.toLowerCase()))}
+                  rowKey="name"
+                  size="small"
+                  pagination={false}
+                  columns={[
+                    { title: t('common.name'), dataIndex: 'name', key: 'name',
+                      sorter: (a: FunctionInfo, b: FunctionInfo) => (a.name ?? '').localeCompare(b.name ?? ''),
+                      render: (n: string) => <a onClick={() => navigate(`/functions/${n}`)}>{n}</a>,
+                    },
+                    { title: t('functions.colRuntime'), dataIndex: 'runtime', key: 'runtime',
+                      render: (v: string) => <Tag>{v}</Tag>,
+                    },
+                    { title: t('functions.colPackage'), dataIndex: 'package', key: 'package',
+                      render: (v: string) => <Tag color={v === 'zip' ? 'purple' : 'default'}>{v ?? (
+                        // i18n-ignore
+                        'inline'
+                      )}</Tag>,
+                    },
+                    { title: t('functions.triggers'), key: 'triggers',
+                      render: (_: unknown, r: FunctionInfo) => triggerTags(r.triggers),
+                    },
+                    { title: t('functions.colVersion'), dataIndex: 'version', key: 'version', width: 80 },
+                    { title: t('common.actions'), key: 'actions', width: 180,
+                      render: (_: unknown, record: FunctionInfo) => (
+                        <Space>
+                          <Button size="small" icon={<PlayCircleOutlined />} onClick={() => setInvokeName(record.name)}>{t('functions.invoke')}</Button>
+                          <Button size="small" danger icon={<DeleteOutlined />} onClick={() => handleDelete(record.name)} />
+                        </Space>
+                      ),
+                    },
+                  ]}
+                />
+              </>
+            ),
           },
-          { title: t('functions.colRuntime'), dataIndex: 'runtime', key: 'runtime',
-            render: (v: string) => <Tag>{v}</Tag>,
-          },
-          { title: t('functions.colPackage'), dataIndex: 'package', key: 'package',
-            render: (v: string) => <Tag color={v === 'zip' ? 'purple' : 'default'}>{v ?? (
-              // i18n-ignore
-              'inline'
-            )}</Tag>,
-          },
-          { title: t('functions.triggers'), key: 'triggers',
-            render: (_: unknown, r: FunctionInfo) => triggerTags(r.triggers),
-          },
-          { title: t('functions.colVersion'), dataIndex: 'version', key: 'version', width: 80 },
-          { title: t('common.actions'), key: 'actions', width: 180,
-            render: (_: unknown, record: FunctionInfo) => (
-              <Space>
-                <Button size="small" icon={<PlayCircleOutlined />} onClick={() => setInvokeName(record.name)}>{t('functions.invoke')}</Button>
-                <Button size="small" danger icon={<DeleteOutlined />} onClick={() => handleDelete(record.name)} />
+          { key: 'invocations',
+            label: (
+              <Space size={6}>
+                {t('functions.invocationsTab')}
+                {invocations.anyActive && <Tag color="processing" style={{ margin: 0 }}>{t('functions.live')}</Tag>}
               </Space>
             ),
+            children: <InvocationsPanel list={invocations} functions={functions} />,
           },
         ]}
       />
