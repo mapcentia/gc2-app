@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Drawer, Button, Space, Segmented, Alert, Typography } from 'antd';
 import { getAdminClient, getErrorMessage } from '../../baas/adminClient';
 import CodeEditor from '../../components/CodeEditor';
+import { queryClient } from '../../data/queryClient';
 
 interface Props {
   name: string | null;
@@ -32,6 +33,7 @@ export default function FunctionInvokeDrawer({ name, onClose }: Props) {
         : mode === 'Dry-run' ? await fns.dryRun(name, payload)
         : await fns.invoke(name, payload);
       setResult(res);
+      if (mode !== 'Dry-run') queryClient.invalidateQueries({ queryKey: ['function-invocations'] });
     } catch (e: unknown) {
       setError(getErrorMessage(e));
     } finally {
